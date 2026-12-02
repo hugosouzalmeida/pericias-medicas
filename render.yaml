@@ -1,0 +1,33 @@
+# Render Blueprint — cria o serviço com disco persistente e as configurações.
+# No Render: New → Blueprint → escolha este repositório. Preencha ADMIN_EMAIL e ADMIN_PASSWORD quando pedir.
+services:
+  - type: web
+    name: pericias-medicas
+    runtime: node
+    plan: starter            # o disco persistente exige plano pago (Starter)
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /login.html
+    disk:
+      name: dados
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATA_DIR
+        value: /data
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: AI_MOCK
+        value: "0"
+      - key: SESSION_DAYS
+        value: "7"
+      - key: MASTER_KEY
+        generateValue: true  # gerada automaticamente; copie e guarde em local seguro
+      - key: ADMIN_NOME
+        value: Dr. Hugo Souza Almeida
+      - key: ADMIN_EMAIL
+        sync: false          # preenchido por você na criação
+      - key: ADMIN_PASSWORD
+        sync: false          # senha temporária do 1º acesso (será trocada)

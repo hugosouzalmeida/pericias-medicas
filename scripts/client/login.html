@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar — Perícias Médicas</title>
+<link rel="icon" href="/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#17150F;--ink2:#3B372E;--muted:#6E685C;--line:#E7E2D7;--line2:#D9D2C3;--bg:#F7F5F0;--gold:#B67B13;--gold-d:#8F600C;--gold-s:#F7EEDC;--red:#B42318;--red-s:#FDECEA;--ok:#2F7A4C}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;grid-template-columns:1.1fr 1fr;font:15px/1.5 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+.side{background:var(--ink);color:#F3E9D2;padding:56px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+.side:after{content:"";position:absolute;right:-120px;bottom:-120px;width:420px;height:420px;border-radius:50%;border:1px solid rgba(233,194,122,.25)}
+.brand{display:flex;gap:14px;align-items:center}
+.brand img{width:56px;height:auto;background:#fff;border-radius:12px;padding:6px}
+.brand b{font-family:"Source Serif 4",Georgia,serif;font-size:22px;display:block;color:#fff}
+.brand small{color:#C9BFA9}
+.side h1{font-family:"Source Serif 4",Georgia,serif;font-size:38px;line-height:1.15;margin:0 0 16px;color:#fff;max-width:460px}
+.side p{color:#C9BFA9;max-width:440px;margin:0}
+.feat{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:10px}
+.feat li{display:flex;gap:10px;align-items:center;color:#E9DFC8}
+.feat li:before{content:"";width:8px;height:8px;border-radius:50%;background:#E9C27A;flex:none}
+.foot{font-size:12px;color:#8F8672}
+main{display:flex;align-items:center;justify-content:center;padding:40px}
+.box{width:100%;max-width:380px}
+.box h2{font-family:"Source Serif 4",Georgia,serif;font-size:28px;margin:0 0 4px}
+.box .sub{color:var(--muted);margin:0 0 26px}
+label{display:block;font-size:13px;font-weight:600;color:var(--ink2);margin:14px 0 6px}
+input{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line2);border-radius:9px;background:#fff;outline:none}
+input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(182,123,19,.14)}
+button{width:100%;margin-top:22px;font:inherit;font-weight:600;padding:12px;border:0;border-radius:9px;background:var(--ink);color:#fff;cursor:pointer}
+button:hover{background:#2c2820}button:disabled{opacity:.6}
+.msg{margin-top:14px;padding:10px 12px;border-radius:8px;font-size:13.5px;display:none}
+.msg.err{display:block;background:var(--red-s);color:var(--red)}
+.msg.info{display:block;background:var(--gold-s);color:var(--gold-d)}
+.hint{font-size:12.5px;color:var(--muted);margin-top:18px}
+#troca{display:none}
+@media (max-width:860px){body{grid-template-columns:1fr}.side{padding:28px}.side h1{font-size:26px}.feat,.side:after{display:none}}
+</style>
+</head>
+<body>
+<section class="side">
+  <div class="brand"><img src="__LOGO__" alt=""><div><b>Perícias Médicas</b><small>Plataforma do perito</small></div></div>
+  <div>
+    <h1>Do processo ao laudo, em um só lugar.</h1>
+    <p>Entrevista ditada, documentos lidos pela IA, quesitos respondidos e laudo pronto em Word e PDF, com o seu cabeçalho.</p>
+    <ul class="feat"><li>Prompts e modelos padronizados pelo administrador</li><li>Cada perito vê somente as próprias perícias</li><li>A responsabilidade técnica continua sendo do perito</li></ul>
+  </div>
+  <div class="foot">Acesso restrito a usuários cadastrados.</div>
+</section>
+<main>
+  <form class="box" id="entrar" autocomplete="on">
+    <h2>Entrar</h2><p class="sub">Use o e-mail e a senha recebidos do administrador.</p>
+    <label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required>
+    <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required>
+    <button id="btn">Entrar</button>
+    <div class="msg" id="msg"></div>
+    <p class="hint">Esqueceu a senha? Peça ao administrador uma senha temporária.</p>
+  </form>
+  <form class="box" id="troca">
+    <h2>Crie sua senha</h2><p class="sub">Primeiro acesso: troque a senha temporária por uma senha só sua.</p>
+    <label for="nova">Nova senha</label><input id="nova" type="password" autocomplete="new-password" required>
+    <label for="nova2">Repita a nova senha</label><input id="nova2" type="password" autocomplete="new-password" required>
+    <p class="hint">Mínimo de 10 caracteres, com letras e números.</p>
+    <button id="btn2">Salvar e entrar</button>
+    <div class="msg" id="msg2"></div>
+  </form>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const show = (el, t, k = "err") => { el.textContent = t; el.className = "msg " + k; };
+async function post(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.message || "Não foi possível entrar."); return j;
+}
+let senhaAtual = "";
+fetch("/api/me", { credentials: "same-origin" }).then(r => r.ok ? r.json() : null).then(u => { if (u && !u.mustChange) location.href = "/"; }).catch(() => {});
+$("#entrar").addEventListener("submit", async e => {
+  e.preventDefault(); $("#btn").disabled = true;
+  try {
+    senhaAtual = $("#senha").value;
+    const r = await post("/api/auth/login", { email: $("#email").value, senha: senhaAtual });
+    if (r.mustChange) { $("#entrar").style.display = "none"; $("#troca").style.display = "block"; $("#nova").focus(); }
+    else location.href = "/";
+  } catch (err) { show($("#msg"), err.message); }
+  $("#btn").disabled = false;
+});
+$("#troca").addEventListener("submit", async e => {
+  e.preventDefault();
+  if ($("#nova").value !== $("#nova2").value) return show($("#msg2"), "As senhas não são iguais.");
+  $("#btn2").disabled = true;
+  try { await post("/api/auth/password", { atual: senhaAtual, nova: $("#nova").value }); location.href = "/"; }
+  catch (err) { show($("#msg2"), err.message); }
+  $("#btn2").disabled = false;
+});
+</script>
+</body>
+</html>
