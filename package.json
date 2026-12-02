@@ -1,0 +1,22 @@
+{
+  "name": "pericias-medicas",
+  "version": "1.0.0",
+  "description": "Plataforma de perícias médicas — versão própria com login, administrador, webhooks e chaves de API (Claude, OpenAI, OpenRouter).",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "chave": "node -e \"console.log(require('crypto').randomBytes(48).toString('base64'))\"",
+    "demo": "AI_MOCK=1 node server/index.js"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.10.0",
+    "cookie-parser": "^1.4.7",
+    "express": "^4.22.3"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}
