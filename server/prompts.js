@@ -46,6 +46,7 @@ function migrarV4(pc) {
   D.migrarV17(pc, P.DEFAULT_AUX);
   D.migrarV18(pc);
   D.migrarV19(pc, P);
+  D.migrarV20(pc, P);
   if (pc.modelos?.simplificado?.startsWith("LAUDO MÉDICO PERICIAL (SIMPLIFICADO")) pc.modelos.simplificado = pc.modelos.simplificado.replace(/^[^\n]*/, P.MODELO_ANAMNESE_SIMPLES.split("\n")[0]);
   pc.v = Math.max(pc.v || 0, 15);
   return pc;
@@ -128,7 +129,7 @@ function fillVars(tpl, ctx, extra = {}, exceptId) {
     QUESITOS_JUIZO: quesitosJuizo(c), QUESITOS_PARTES: quesitosPartes(c),
     LISTA_ARQUIVOS: (c.docs || []).map(d => `- ${d.nome} — ${SH.catLabel(d.categoria)}${d.paginas ? " — " + d.paginas + " pág." : ""}`).join("\n") || "[nenhum arquivo]",
     LAUDO_ATE_AGORA: need("LAUDO_ATE_AGORA") ? laudoAteAgora(pc, outputs, exceptId, c) : "",
-    MODELO_ANAMNESE_1_4: tipo === "simplificado" ? pc.modelos.simplificado : pc.modelos.completo, MODELO_ANAMNESE_5: P.MODELO_ANAMNESE_5.replace(/^5\./gm, (tipo === "simplificado" ? 5 : 10) + "."), N_CONC: String(tipo === "simplificado" ? 5 : 10),
+    MODELO_ANAMNESE_1_4: tipo === "simplificado" ? pc.modelos.simplificado : pc.modelos.completo, MODELO_ANAMNESE_5: P.MODELO_ANAMNESE_5.replace(/^5\./gm, (tipo === "simplificado" ? 5 : 9) + "."), N_CONC: String(tipo === "simplificado" ? 5 : 9),
     AVALIACAO_PERITO: D.avaliacaoTexto(c),
     FICHAMENTOS_NOVOS: need("FICHAMENTOS_NOVOS") ? fichamentosNovos(uid, c) : "",
     IMPUGNACAO: ((c.complementar?.texto || "").trim() || "[não colado — ver os documentos juntados após o laudo]") + ((c.complementar?.admitidos || "").trim() ? `\n\nQUESITOS ADMITIDOS PELO JUÍZO (informados pelo perito — responda só estes; os demais: "retirado pelo Juízo"):\n${c.complementar.admitidos.trim()}` : ""),
