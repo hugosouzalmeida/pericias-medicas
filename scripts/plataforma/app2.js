@@ -91,7 +91,11 @@ function tabProgress(t) {
 }
 /* etapa marcada nesta perícia: escolha do perito ou, por padrão, se vale para a modalidade */
 function stepDefault(s) { return !(s.modalidades || []).length || (s.modalidades || []).includes(S.cur?.processo?.beneficio); }
-function stepOn(s) { const v = S.cur?.stepsOn?.[s.id]; return v != null ? v : stepDefault(s); }
+function stepOn(s) {
+  if (s.id === "quesitosJuizo" && S.cur && !temQuesitosJuizo(S.cur)) return false;   // só entram no laudo os quesitos que o perito marcou
+  const v = S.cur?.stepsOn?.[s.id]; return v != null ? v : stepDefault(s);
+}
+const temQuesitosJuizo = c => !!(c.quesitos?.templates?.length || (c.quesitos?.juizoExtra || "").trim());
 const allSteps = () => S.prompts.steps.filter(s => s.ativo);
 const activeSteps = () => allSteps().filter(stepOn);
 
@@ -637,7 +641,7 @@ function pendencias() {
   add("processo", "processo", F_PROCESSO); add("periciando", "periciando", F_PERICIANDO); add("anamnese", "anamnese", F_ANAMNESE); add("exame", "exame", F_EXAME);
   out.push({ tab: "complementares", nome: "Exames compl.", vazios: c.complementares.length ? [] : ["nenhum exame complementar encontrado"], total: 1 });
   const nsug = S.qt.filter(t => (t.tags || []).includes(c.processo.beneficio)).length;
-  out.push({ tab: "quesitos", nome: "Quesitos", vazios: c.quesitos.templates.length || c.quesitos.juizoExtra.trim() ? [] : [nsug > 1 ? `escolha o modelo do Juízo (${nsug} sugeridos)` : "nenhum modelo de quesitos do Juízo marcado"], total: 1 });
+  out.push({ tab: "quesitos", nome: "Quesitos", vazios: c.quesitos.templates.length || c.quesitos.juizoExtra.trim() ? [] : ["falta marcar os quesitos do Juízo (só os marcados entram no laudo)"], total: 1 });
   return out;
 }
 function pendenciasHTML() {

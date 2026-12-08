@@ -225,7 +225,6 @@ const F_AVALIACAO = [
   ["concausa", "Concausa", "sel", OPC_DEC(["Sim", "Não"])],
   ["concausaGrau", "Grau da concausa", "sel", OPC_DEC([["Leve", "Leve (grau I)"], ["Moderado", "Moderado (grau II)"], ["Intenso", "Intenso (grau III)"], "Não se aplica"])],
   ["acidente", "Acidente de trabalho / doença ocupacional", "sel", OPC_DEC(["Sim", "Não", "Não se aplica"])],
-  ["internacao", "Indicação de internação (Lei 10.216/2001)", "sel", OPC_DEC(["Indicada", "Não indicada"])],
   ["obs", "Observações do perito", "area"]
 ];
 const avaliacaoTexto = c => {
@@ -240,7 +239,7 @@ Para cada item dê: o valor sugerido, uma justificativa técnica curta (critéri
 Se os dados forem insuficientes, deixe "valor" vazio e explique em "faltam". Não invente dados.
 
 Responda SOMENTE com JSON neste formato:
-{"incap":{"valor":"Sim|Não","justificativa":"","faltam":""},"tipo":{"valor":"Parcial|Total|Não se aplica",...},"duracao":{"valor":"Temporária|Permanente|Não se aplica",...},"percentual":{"valor":"número",...},"did":{"valor":"DD/MM/AAAA ou MM/AAAA",...},"dii":{...},"nexo":{"valor":"Sim|Não|Indeterminado",...},"concausa":{"valor":"Sim|Não",...},"concausaGrau":{"valor":"Leve|Moderado|Intenso|Não se aplica",...},"acidente":{"valor":"Sim|Não|Não se aplica",...},"internacao":{"valor":"Indicada|Não indicada (só na modalidade internação)",...},"geral":"dados que faltam para a avaliação como um todo (ou vazio)"}
+{"incap":{"valor":"Sim|Não","justificativa":"","faltam":""},"tipo":{"valor":"Parcial|Total|Não se aplica",...},"duracao":{"valor":"Temporária|Permanente|Não se aplica",...},"percentual":{"valor":"número",...},"did":{"valor":"DD/MM/AAAA ou MM/AAAA",...},"dii":{...},"nexo":{"valor":"Sim|Não|Indeterminado",...},"concausa":{"valor":"Sim|Não",...},"concausaGrau":{"valor":"Leve|Moderado|Intenso|Não se aplica",...},"acidente":{"valor":"Sim|Não|Não se aplica",...},"geral":"dados que faltam para a avaliação como um todo (ou vazio)"}
 
 BENEFÍCIO/NATUREZA: {{BENEFICIO}}
 PERICIANDO:
@@ -292,7 +291,7 @@ Analise se os dados novos alteram a conclusão: incapacidade, tipo, duração, p
 - MANTER: escreva expressamente que os dados novos não alteram o laudo, citando os fatos que comprovam (documento, data, folha ou Id e por que não muda a conclusão), e que o perito ratifica integralmente a conclusão do laudo anterior. NÃO reescreva a conclusão: ela e a conclusão simplificada são anexadas automaticamente, com todos os itens — EXCETO se a ORIGEM DO LAUDO ANTERIOR indicar "CONCLUSÃO NÃO LOCALIZADA": aí transcreva na íntegra, do laudo anterior, a conclusão e a conclusão simplificada, com todos os itens, sob "## CONCLUSÃO RATIFICADA (LAUDO ANTERIOR)". Nunca deixe a conclusão em branco.
 - ALTERAR: inclua o "### Quadro de alterações" com cada item que muda e o fato novo ou erro que justificou; em seguida redija "## {{N_CONC}}. CONCLUSÃO MÉDICO-PERICIAL (ATUALIZADA)" seguindo o MODELO e a AVALIAÇÃO DO PERITO, e "## CONCLUSÃO SIMPLIFICADA (ATUALIZADA)" com os mesmos itens da conclusão simplificada do laudo original.
 - PENDENTE: o perito ainda não decidiu. No fim da seção 4 escreva <red>Pendente: decisão do perito sobre manter ou alterar a conclusão</red> e <investigar>Sugestão: MANTER ou ALTERAR — motivo em uma frase e, se ALTERAR, quais itens</investigar>. NÃO reescreva a conclusão.
-- AUTOMÁTICA: decida pelos autos, aplicando a REGRA DE ESTABILIDADE. Se nenhum ponto A ou B altera a conclusão, siga a regra MANTER (dados novos não alteram o laudo, com os fatos que comprovam; conclusão anexada automaticamente ou transcrita se "CONCLUSÃO NÃO LOCALIZADA"). Se algum ponto A ou B a altera, inclua o "### Quadro de alterações" e redija "## 5. CONCLUSÃO MÉDICO-PERICIAL (ATUALIZADA)" e "## CONCLUSÃO SIMPLIFICADA (ATUALIZADA)". Nos dois casos, termine a seção 4 com <investigar>Sugestão: MANTER ou ALTERAR — motivo em uma frase</investigar>.
+- AUTOMÁTICA: decida pelos autos, aplicando a REGRA DE ESTABILIDADE. Se nenhum ponto A ou B altera a conclusão, siga a regra MANTER (dados novos não alteram o laudo, com os fatos que comprovam; conclusão anexada automaticamente ou transcrita se "CONCLUSÃO NÃO LOCALIZADA"). Se algum ponto A ou B a altera, inclua o "### Quadro de alterações" e redija "## {{N_CONC}}. CONCLUSÃO MÉDICO-PERICIAL (ATUALIZADA)" e "## CONCLUSÃO SIMPLIFICADA (ATUALIZADA)". Nos dois casos, termine a seção 4 com <investigar>Sugestão: MANTER ou ALTERAR — motivo em uma frase</investigar>.
 
 REGRA DE ESTABILIDADE (seção 2):
 - QUESITOS ADMITIDOS: se o perito informar os QUESITOS ADMITIDOS PELO JUÍZO (no bloco da impugnação) ou houver despacho delimitando os quesitos complementares (bloco DESPACHOS SOBRE QUESITOS ou nos autos), responda SOMENTE os admitidos, na ordem do despacho. Os não admitidos NÃO são respondidos: liste-os ao final da seção, um por linha, como "Quesito X (parte) — retirado pelo Juízo (despacho de [data])". A lista informada pelo perito prevalece sobre o despacho.
@@ -300,7 +299,7 @@ REGRA DE ESTABILIDADE (seção 2):
 - Só A ou B podem alterar a conclusão. Em C, reafirme a conclusão e indique o item do laudo onde já foi respondido.
 - Se algo mudar, inclua "### Quadro de alterações" (tabela | Item | Antes | Depois | Fato novo ou erro que justificou |). Sem isso, grau do nexo, percentuais e datas não mudam.
 CONFERÊNCIA COM O LAUDO ORIGINAL: aponte em <red> qualquer divergência entre este complemento e o laudo original (CID, conclusão do nexo, percentuais, datas, premissas).
-ABERTURA E FECHAMENTO: inclua "## SÍNTESE PARA O JUÍZO" (até seis linhas) e "## PONTOS QUE DEPENDEM DE VALORAÇÃO JURÍDICA" (sem opinar sobre eles); a plataforma os posiciona no início e no fim.
+ABERTURA: inclua "## SÍNTESE PARA O JUÍZO" (até seis linhas); a plataforma a posiciona no início. Não escreva seções de limites da perícia nem de pontos que dependem de valoração jurídica.
 
 DECISÃO DO PERITO: {{DECISAO}}
 
@@ -448,6 +447,27 @@ const trechoDireto = (t, max, hr = 0.3, tr = 0.08) => {
 };
 const ORCAMENTO_DIRETO = 260000;
 
+/* v20: revisão de 07/12/2026 — identificação só no quadro DADOS DA PERÍCIA, HMA obrigatória, sem internação compulsória,
+   sem "limites da perícia" e "valoração jurídica", pontos de atenção só para o perito (idempotente) */
+const migrarV20 = (pc, def) => {
+  let mudou = false;
+  const st = id => (pc.steps || []).find(s => s.id === id), dst = id => def.DEFAULT_STEPS.find(s => s.id === id);
+  if ((pc.steps || []).some(s => s.id === "internacao")) { pc.steps = pc.steps.filter(s => s.id !== "internacao"); mudou = true; }
+  if (pc.modelos?.completo && /1\. IDENTIFICAÇÃO DO\(A\) PERICIANDO\(A\)\n1\.1\. Data e horário/.test(pc.modelos.completo)) { pc.modelos.completo = def.MODELO_ANAMNESE_1_4; mudou = true; }
+  const sec = st("secoes"); if (sec && !sec.prompt.includes("NÃO escreva seção de identificação")) { sec.prompt = dst("secoes").prompt; sec.nome = dst("secoes").nome; mudou = true; }
+  const con = st("conclusao");
+  if (con) {
+    let p = con.prompt;
+    const a = p.indexOf("\nAVALIAÇÃO PARA INTERNAÇÃO"); if (a >= 0) { const b = p.indexOf("\n\nFICHAMENTOS", a); p = p.slice(0, a) + (b >= 0 ? p.slice(b) : ""); }
+    p = p.replace(", acidente, internacao.", ", acidente.");
+    if (p.includes('"## LIMITES DA PERÍCIA"')) p = p.split("\n").filter(l => !l.startsWith('- "## LIMITES DA PERÍCIA"') && !l.startsWith('- "## PONTOS QUE DEPENDEM DE VALORAÇÃO JURÍDICA"')).join("\n").replace("SEÇÕES DE ABERTURA E FECHAMENTO (a plataforma posiciona no laudo):", "SEÇÃO DE ABERTURA (a plataforma posiciona no laudo):").replace('- "## SÍNTESE PARA O JUÍZO": até seis linhas — doença, incapacidade, nexo e percentual.', '- "## SÍNTESE PARA O JUÍZO": até seis linhas — doença, incapacidade, nexo e percentual.\n- NÃO escreva seções de "limites da perícia" nem de "pontos que dependem de valoração jurídica". Laudo enxuto: sem dados sem relevância pericial e sem repetir o que já foi dito.');
+    if (p !== con.prompt) { con.prompt = p; mudou = true; }
+  }
+  for (const id of ["infoadic", "finais"]) { const x = st(id), d = dst(id); if (x && d && ((id === "infoadic" && x.prompt.includes("e pontos de atenção. Não repita")) || (id === "finais" && x.prompt.includes('"## RESUMO DE INCONSISTÊNCIAS" —')))) { x.prompt = d.prompt; mudou = true; } }
+  if (pc.aux?.complementar?.includes("PONTOS QUE DEPENDEM DE VALORAÇÃO JURÍDICA")) { pc.aux.complementar = pc.aux.complementar.split("\n").map(l => l.startsWith("ABERTURA E FECHAMENTO:") ? (def.DEFAULT_AUX.complementar.split("\n").find(x => x.startsWith("ABERTURA:")) || l) : l).join("\n"); mudou = true; }
+  return mudou;
+};
+
 /* v19: anamnese pericial ocupacional — novo modelo das seções 1 a 9 e conclusão numerada conforme o tipo de laudo (idempotente) */
 const migrarV19 = (pc, def) => {
   let mudou = false;
@@ -458,7 +478,7 @@ const migrarV19 = (pc, def) => {
   if (con && con.prompt.includes("## 5. CONCLUSÃO MÉDICO-PERICIAL")) {
     con.prompt = con.prompt.replace('"## 5. CONCLUSÃO MÉDICO-PERICIAL" seguindo exatamente os itens 5.1 a 5.20', '"## {{N_CONC}}. CONCLUSÃO MÉDICO-PERICIAL" seguindo exatamente os itens {{N_CONC}}.1 a {{N_CONC}}.20').replace("LAUDO JÁ REDIGIDO (seções 1 a 4):", "LAUDO JÁ REDIGIDO (seções anteriores):").replace("nos itens 5.1 e 5.2 apresente", "nos itens {{N_CONC}}.1 e {{N_CONC}}.2 apresente"); mudou = true;
   }
-  if (pc.aux?.complementar?.includes('"## 5. CONCLUSÃO MÉDICO-PERICIAL (ATUALIZADA)"')) { pc.aux.complementar = pc.aux.complementar.replace('"## 5. CONCLUSÃO MÉDICO-PERICIAL (ATUALIZADA)"', '"## {{N_CONC}}. CONCLUSÃO MÉDICO-PERICIAL (ATUALIZADA)"'); mudou = true; }
+  if (pc.aux?.complementar?.includes('"## 5. CONCLUSÃO MÉDICO-PERICIAL (ATUALIZADA)"')) { pc.aux.complementar = pc.aux.complementar.split('"## 5. CONCLUSÃO MÉDICO-PERICIAL (ATUALIZADA)"').join('"## {{N_CONC}}. CONCLUSÃO MÉDICO-PERICIAL (ATUALIZADA)"'); mudou = true; }
   return mudou;
 };
 

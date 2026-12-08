@@ -714,6 +714,7 @@ async function loadAll() {
     if (S.prompts.modelos.simplificado?.startsWith("LAUDO MÉDICO PERICIAL (SIMPLIFICADO")) S.prompts.modelos.simplificado = S.prompts.modelos.simplificado.replace(/^[^\n]*/, MODELO_ANAMNESE_SIMPLES.split("\n")[0] || "");
   }
   if (qt && Array.isArray(qt.list)) S.qt = qt.list;
+  limparQt();
   if (ix && Array.isArray(ix.cases)) S.index = ix;
   if (!S.profile.nome && ME.user?.nome) S.profile.nome = ME.user.nome;
   if ((S.prompts.v || 0) < 2) {          // v2: conclusão e conclusão simplificada no final do laudo
@@ -757,12 +758,18 @@ async function loadAll() {
     if (S.prompts.rules) S.prompts.steps = migrarPromptsV6(S.prompts.steps, DEFAULT_STEPS);
     S.prompts.v = 15; if (S.admin && pr && S.prompts.rules) savePrompts();
   }
-  if (S.prompts.rules && typeof DEFAULT_AUX !== "undefined" && (migrarV16(S.prompts, DEFAULT_AUX) | migrarV17(S.prompts, DEFAULT_AUX) | migrarV18(S.prompts) | migrarV19(S.prompts, { MODELO_ANAMNESE_1_4, DEFAULT_STEPS })) && S.admin && pr) savePrompts();
+  if (S.prompts.rules && typeof DEFAULT_AUX !== "undefined" && (migrarV16(S.prompts, DEFAULT_AUX) | migrarV17(S.prompts, DEFAULT_AUX) | migrarV18(S.prompts) | migrarV19(S.prompts, { MODELO_ANAMNESE_1_4, DEFAULT_STEPS }) | migrarV20(S.prompts, { MODELO_ANAMNESE_1_4, DEFAULT_STEPS, DEFAULT_AUX })) && S.admin && pr) savePrompts();
   const sg = await KV.get("assinatura"); if (sg?.d) { S.assinatura = sg.d; S.sigSize = { w: sg.w || 600, h: sg.h || 200 }; }
 }
 const saveProfile = () => KV.set("profile", S.profile);
 const savePrompts = () => S.admin && KV.set("config/prompts", S.prompts);
 const saveQt = () => S.admin && KV.set("config/qtemplates", { list: S.qt });
+function limparQt() {   // 07/12/2026: sem internação compulsória; quesitos do TRT vêm dos autos (o modelo do JEF não é sugerido para trabalhista)
+  let mudou = false;
+  if (S.qt.some(t => t.id === "internacao")) { S.qt = S.qt.filter(t => t.id !== "internacao"); mudou = true; }
+  for (const t of S.qt) if (t.id === "auxacidente" && (t.tags || []).includes("trabalhista")) { t.tags = t.tags.filter(x => x !== "trabalhista"); mudou = true; }
+  if (mudou) saveQt();
+}
 const saveModulos = () => KV.set("modulos", { list: S.modulos });
 const savePadrao = () => S.admin && KV.set("config/padrao", S.padrao);
 
@@ -946,7 +953,11 @@ function tabProgress(t) {
 }
 /* etapa marcada nesta perícia: escolha do perito ou, por padrão, se vale para a modalidade */
 function stepDefault(s) { return !(s.modalidades || []).length || (s.modalidades || []).includes(S.cur?.processo?.beneficio); }
-function stepOn(s) { const v = S.cur?.stepsOn?.[s.id]; return v != null ? v : stepDefault(s); }
+function stepOn(s) {
+  if (s.id === "quesitosJuizo" && S.cur && !temQuesitosJuizo(S.cur)) return false;   // só entram no laudo os quesitos que o perito marcou
+  const v = S.cur?.stepsOn?.[s.id]; return v != null ? v : stepDefault(s);
+}
+const temQuesitosJuizo = c => !!(c.quesitos?.templates?.length || (c.quesitos?.juizoExtra || "").trim());
 const allSteps = () => S.prompts.steps.filter(s => s.ativo);
 const activeSteps = () => allSteps().filter(stepOn);
 
@@ -1492,7 +1503,7 @@ function pendencias() {
   add("processo", "processo", F_PROCESSO); add("periciando", "periciando", F_PERICIANDO); add("anamnese", "anamnese", F_ANAMNESE); add("exame", "exame", F_EXAME);
   out.push({ tab: "complementares", nome: "Exames compl.", vazios: c.complementares.length ? [] : ["nenhum exame complementar encontrado"], total: 1 });
   const nsug = S.qt.filter(t => (t.tags || []).includes(c.processo.beneficio)).length;
-  out.push({ tab: "quesitos", nome: "Quesitos", vazios: c.quesitos.templates.length || c.quesitos.juizoExtra.trim() ? [] : [nsug > 1 ? `escolha o modelo do Juízo (${nsug} sugeridos)` : "nenhum modelo de quesitos do Juízo marcado"], total: 1 });
+  out.push({ tab: "quesitos", nome: "Quesitos", vazios: c.quesitos.templates.length || c.quesitos.juizoExtra.trim() ? [] : ["falta marcar os quesitos do Juízo (só os marcados entram no laudo)"], total: 1 });
   return out;
 }
 function pendenciasHTML() {
@@ -2016,7 +2027,7 @@ async function ficharDocs(docs, signal) {
 async function pool(items, n, fn) { let i = 0; await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) await fn(items[i++]); })); }
 
 /* ---------- variáveis dos prompts ---------- */
-const nConc = () => tipoLaudo() === "simplificado" ? 5 : 10;   // nº da seção de conclusão: 10 no modelo completo (anamnese ocupacional), 5 no simplificado
+const nConc = () => tipoLaudo() === "simplificado" ? 5 : 9;   // nº da seção de conclusão: 9 no modelo completo (anamnese ocupacional, seções 1 a 8), 5 no simplificado
 const lines = (group, defs) => defs.filter(d => d[0] !== "#" || group === "anamnese" || group === "exame").map(([k, l]) => { if (k === "#") return `### ${l}`; let v = getPath(S.cur, group + "." + k); if (k === "beneficio") v = benefLabel(v); return `- ${l}: ${String(v ?? "").trim() || "[não preenchido]"}`; }).join("\n");
 async function fichamentos() {
   const out = [], semFicha = [];
@@ -2174,7 +2185,7 @@ async function runOneStep(s, ctl, onText) {
 async function runPipeline(onlyId) {
   if (!needAI() || S.running) return;
   const steps = activeSteps().filter(s => !onlyId || s.id === onlyId);
-  if (!onlyId) { await buscarCidsDocs(true); if (!(await confirmarPendenciasExame())) return; }
+  if (!onlyId) { await buscarCidsDocs(true); if (!(await confirmarPendenciasExame())) return; if (!temQuesitosJuizo(S.cur)) toast("Falta marcar os quesitos do Juízo (aba Quesitos). Sem marcação, a seção de quesitos do Juízo não entra no laudo.", ""); }
   const ctl = new AbortController(); S.running = { ctl, steps: new Set(), label: "", text: "" };
   const caseId = S.cur.id, t0 = Date.now();
   try {
@@ -2730,7 +2741,7 @@ async function aiCompletar(quiet) {
 
 
 /* ===================== LAUDO FINAL × LAUDO DE CONFERÊNCIA ===================== */
-const FINAL_DROP = /^(#+\s*)?(RESUMO DE INCONSIST|PONTOS QUE O PERITO PODE MELHORAR)/i;
+const FINAL_DROP = /^(#+\s*)?(\d+\.\s*)?(RESUMO DE INCONSIST|PONTOS QUE O PERITO PODE MELHORAR|PONTOS DE ATEN[ÇC][ÃA]O|PONTOS A CONFERIR|LIMITES DA PER[ÍI]CIA|PONTOS QUE DEPENDEM DE VALORA)/i;   // só para o perito: não vão para o laudo do Juízo
 const VAZIO = /^\(?\s*(n[aã]o\s+(informad|registrad|avaliad|documentad|realizad|preenchid)[oa]s?(\s+(nos|nas|no|na|pelo|pela|em)\s+[a-zà-ú ]{2,30})?|\[n[aã]o preenchido\]|—|–|-)\s*\)?\.?$/i;
 const txtOf = h => { const d = document.createElement("div"); d.innerHTML = h; return d.textContent; };
 function pruneEmpty(el) {
@@ -2884,7 +2895,6 @@ async function aiTudo() {
     set("ques", "run"); if (c.docs.some(d => (d.fichOk || d.chars) && d.categoria !== "imagens")) await aiQuesitos(true); set("ques", "ok");
     set("mod", "run");
     const sug = S.qt.filter(t => (t.tags || []).includes(c.processo.beneficio)).map(t => t.id);
-    if (!c.quesitos.templates.length && sug.length === 1) { c.quesitos.templates = sug; saveCase(); }
     set("mod", c.quesitos.templates.length ? "ok" : "skip");
     c.autoAt ||= Date.now(); saveCase();
     toast("Pronto. Veja abaixo o que falta completar e revise os campos dourados.", "ok");
@@ -3456,12 +3466,14 @@ function dadosPericiaHTML() {
   const nat = [benefLabel(pr.beneficio), pr.natureza].filter(Boolean).join(" — ");
   const ast = pr.assistente === "Sim" ? [pr.assistenteNome, pr.assistenteCRM, pr.assistenteEsp].filter(Boolean).join(" — ") || "Sim" : pr.assistente === "Não" ? "Não compareceu" : "";
   const falta = '<span class="red">Não informado</span>';
+  const pc = c.periciando || {}, idade = pc.idade || idadeEm(pc.nasc, pr.data);
   const rows = [
     ["Processo nº", pr.numero, true], ["Juízo / Vara", pr.juizo], ["Natureza / benefício", nat], ["Parte autora", pr.autor], ["Parte ré", pr.reu],
+    ["Periciando(a)", pc.nome, true], ["CPF", pc.cpf], ["Data de nascimento / idade", [fmtDate(pc.nasc), idade && `${idade}`].filter(Boolean).join(" — ")],
+    ["Escolaridade", pc.escolaridade], ["Ocupação", pc.ocupacao || pc.profissao],
     ["Perito(a)", p.nome, true], ["CRM", p.crm, true], ["Local da perícia", pr.local], ["Data da perícia", fmtDate(pr.data), true], ["Horário", pr.horario],
-    ["Telemedicina", pr.telemedicina], ["Assistente técnico", ast],
-    ["Perícia indireta", x.sim ? `Sim — informante: ${[x.nome, x.parentesco && "(" + x.parentesco + ")"].filter(Boolean).join(" ") || "não informado"}${x.motivo ? "; motivo da ausência: " + x.motivo : ""}` : ""],
-    ["Presentes na perícia", pr.presentes]
+    ["Modalidade", x.sim ? `Indireta — informante: ${[x.nome, x.parentesco && "(" + x.parentesco + ")"].filter(Boolean).join(" ") || "não informado"}${x.motivo ? "; motivo da ausência: " + x.motivo : ""}` : "Direta"],
+    ["Telemedicina", pr.telemedicina === "Sim" ? "Sim" : ""], ["Assistente técnico", ast]
   ].filter(([, v, obrig]) => String(v ?? "").trim() || obrig);
   return `<h2>DADOS DA PERÍCIA</h2><table class="dados"><tbody>${rows.map(([k, v]) => `<tr><td><strong>${esc(k)}</strong></td><td>${String(v ?? "").trim() ? esc(v) : falta}</td></tr>`).join("")}</tbody></table>`;
 }

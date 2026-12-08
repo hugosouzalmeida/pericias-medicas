@@ -396,7 +396,7 @@ async function ficharDocs(docs, signal) {
 async function pool(items, n, fn) { let i = 0; await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) await fn(items[i++]); })); }
 
 /* ---------- variáveis dos prompts ---------- */
-const nConc = () => tipoLaudo() === "simplificado" ? 5 : 10;   // nº da seção de conclusão: 10 no modelo completo (anamnese ocupacional), 5 no simplificado
+const nConc = () => tipoLaudo() === "simplificado" ? 5 : 9;   // nº da seção de conclusão: 9 no modelo completo (anamnese ocupacional, seções 1 a 8), 5 no simplificado
 const lines = (group, defs) => defs.filter(d => d[0] !== "#" || group === "anamnese" || group === "exame").map(([k, l]) => { if (k === "#") return `### ${l}`; let v = getPath(S.cur, group + "." + k); if (k === "beneficio") v = benefLabel(v); return `- ${l}: ${String(v ?? "").trim() || "[não preenchido]"}`; }).join("\n");
 async function fichamentos() {
   const out = [], semFicha = [];
@@ -555,7 +555,7 @@ async function runOneStep(s, ctl, onText) {
 async function runPipeline(onlyId) {
   if (!needAI() || S.running) return;
   const steps = activeSteps().filter(s => !onlyId || s.id === onlyId);
-  if (!onlyId) { await buscarCidsDocs(true); if (!(await confirmarPendenciasExame())) return; }
+  if (!onlyId) { await buscarCidsDocs(true); if (!(await confirmarPendenciasExame())) return; if (!temQuesitosJuizo(S.cur)) toast("Falta marcar os quesitos do Juízo (aba Quesitos). Sem marcação, a seção de quesitos do Juízo não entra no laudo.", ""); }
   const ctl = new AbortController(); S.running = { ctl, steps: new Set(), label: "", text: "" };
   const caseId = S.cur.id, t0 = Date.now();
   try {
@@ -1113,7 +1113,7 @@ async function aiCompletar(quiet) {
 
 
 /* ===================== LAUDO FINAL × LAUDO DE CONFERÊNCIA ===================== */
-const FINAL_DROP = /^(#+\s*)?(RESUMO DE INCONSIST|PONTOS QUE O PERITO PODE MELHORAR)/i;
+const FINAL_DROP = /^(#+\s*)?(\d+\.\s*)?(RESUMO DE INCONSIST|PONTOS QUE O PERITO PODE MELHORAR|PONTOS DE ATEN[ÇC][ÃA]O|PONTOS A CONFERIR|LIMITES DA PER[ÍI]CIA|PONTOS QUE DEPENDEM DE VALORA)/i;   // só para o perito: não vão para o laudo do Juízo
 const VAZIO = /^\(?\s*(n[aã]o\s+(informad|registrad|avaliad|documentad|realizad|preenchid)[oa]s?(\s+(nos|nas|no|na|pelo|pela|em)\s+[a-zà-ú ]{2,30})?|\[n[aã]o preenchido\]|—|–|-)\s*\)?\.?$/i;
 const txtOf = h => { const d = document.createElement("div"); d.innerHTML = h; return d.textContent; };
 function pruneEmpty(el) {
@@ -1267,7 +1267,6 @@ async function aiTudo() {
     set("ques", "run"); if (c.docs.some(d => (d.fichOk || d.chars) && d.categoria !== "imagens")) await aiQuesitos(true); set("ques", "ok");
     set("mod", "run");
     const sug = S.qt.filter(t => (t.tags || []).includes(c.processo.beneficio)).map(t => t.id);
-    if (!c.quesitos.templates.length && sug.length === 1) { c.quesitos.templates = sug; saveCase(); }
     set("mod", c.quesitos.templates.length ? "ok" : "skip");
     c.autoAt ||= Date.now(); saveCase();
     toast("Pronto. Veja abaixo o que falta completar e revise os campos dourados.", "ok");
@@ -1839,12 +1838,14 @@ function dadosPericiaHTML() {
   const nat = [benefLabel(pr.beneficio), pr.natureza].filter(Boolean).join(" — ");
   const ast = pr.assistente === "Sim" ? [pr.assistenteNome, pr.assistenteCRM, pr.assistenteEsp].filter(Boolean).join(" — ") || "Sim" : pr.assistente === "Não" ? "Não compareceu" : "";
   const falta = '<span class="red">Não informado</span>';
+  const pc = c.periciando || {}, idade = pc.idade || idadeEm(pc.nasc, pr.data);
   const rows = [
     ["Processo nº", pr.numero, true], ["Juízo / Vara", pr.juizo], ["Natureza / benefício", nat], ["Parte autora", pr.autor], ["Parte ré", pr.reu],
+    ["Periciando(a)", pc.nome, true], ["CPF", pc.cpf], ["Data de nascimento / idade", [fmtDate(pc.nasc), idade && `${idade}`].filter(Boolean).join(" — ")],
+    ["Escolaridade", pc.escolaridade], ["Ocupação", pc.ocupacao || pc.profissao],
     ["Perito(a)", p.nome, true], ["CRM", p.crm, true], ["Local da perícia", pr.local], ["Data da perícia", fmtDate(pr.data), true], ["Horário", pr.horario],
-    ["Telemedicina", pr.telemedicina], ["Assistente técnico", ast],
-    ["Perícia indireta", x.sim ? `Sim — informante: ${[x.nome, x.parentesco && "(" + x.parentesco + ")"].filter(Boolean).join(" ") || "não informado"}${x.motivo ? "; motivo da ausência: " + x.motivo : ""}` : ""],
-    ["Presentes na perícia", pr.presentes]
+    ["Modalidade", x.sim ? `Indireta — informante: ${[x.nome, x.parentesco && "(" + x.parentesco + ")"].filter(Boolean).join(" ") || "não informado"}${x.motivo ? "; motivo da ausência: " + x.motivo : ""}` : "Direta"],
+    ["Telemedicina", pr.telemedicina === "Sim" ? "Sim" : ""], ["Assistente técnico", ast]
   ].filter(([, v, obrig]) => String(v ?? "").trim() || obrig);
   return `<h2>DADOS DA PERÍCIA</h2><table class="dados"><tbody>${rows.map(([k, v]) => `<tr><td><strong>${esc(k)}</strong></td><td>${String(v ?? "").trim() ? esc(v) : falta}</td></tr>`).join("")}</tbody></table>`;
 }

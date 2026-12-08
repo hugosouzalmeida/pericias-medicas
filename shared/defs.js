@@ -112,7 +112,7 @@ Escolha o número do item abaixo que melhor responde as perguntas feitas acima:
 14. Outras anotações:`
   },
   {
-    id: "auxacidente", nome: "Auxílio-acidente (JEF-MT)", tags: ["auxacidente", "trabalhista"],
+    id: "auxacidente", nome: "Auxílio-acidente (JEF-MT)", tags: ["auxacidente"],
     texto: `${CAB_JEF} — Auxílio-Acidente
 
 1. O(a) periciando(a) é portador(a) de doença, lesão ou seqüelas de acidente? Em caso afirmativo, indicar na tabela abaixo: [Tabela: ESPECIFICAR | DATA DE INÍCIO | CID]
@@ -227,22 +227,6 @@ Quesitos oficiais (correspondem às qualificadoras do art. 129 do Código Penal)
 10º) Resultou deformidade permanente? (resposta especificada)
 11º) Resultou aborto?`
   },
-  {
-    id: "internacao", nome: "Internação compulsória / involuntária (Lei 10.216/2001) — modelo base", tags: ["internacao"], base: true,
-    texto: `MODELO BASE — revise e ajuste conforme os quesitos do seu Juízo.
-
-1. O(a) periciando(a) é portador(a) de transtorno mental e/ou de transtorno por uso de substâncias psicoativas? Qual(is), com CID-10?
-2. Descreva o histórico clínico, os tratamentos prévios (ambulatoriais, CAPS, internações) e a adesão a eles.
-3. O quadro atual compromete a capacidade de autodeterminação e o juízo crítico do(a) periciando(a) quanto à sua doença e à necessidade de tratamento?
-4. Há risco atual à integridade física do(a) próprio(a) periciando(a) e/ou de terceiros? Fundamente.
-5. Os recursos extra-hospitalares (CAPS, ambulatório, Rede de Atenção Psicossocial) mostraram-se insuficientes (art. 4º da Lei 10.216/2001)?
-6. Há indicação médica de internação? Em caso positivo, em qual modalidade (voluntária, involuntária ou compulsória) e por qual prazo estimado?
-7. Qual tipo de estabelecimento é adequado ao caso (hospital geral, hospital psiquiátrico, unidade especializada) observando o art. 4º, §§ 2º e 3º, da Lei 10.216/2001?
-8. Existem alternativas terapêuticas menos restritivas e igualmente eficazes?
-9. O(a) periciando(a) possui discernimento para a prática dos atos da vida civil?
-10. Qual o prognóstico e quais as condições necessárias para alta ou reavaliação?
-11. Outras considerações.`
-  }
 ];
 
 const BENEFICIOS = [
@@ -253,7 +237,6 @@ const BENEFICIOS = [
   ["pensao", "Pensão por morte — filho maior inválido"],
   ["acrescimo", "Acréscimo de 25% na aposentadoria"],
   ["ir", "Isenção de IR — doença grave"],
-  ["internacao", "Internação compulsória / involuntária"],
   ["trabalhista", "Trabalhista (TRT) — acidente / doença ocupacional"],
   ["corpodelito", "Exame de corpo de delito — lesão corporal"],
   ["outro", "Outro"]
@@ -307,50 +290,51 @@ const F_PERICIANDO = [
 ];
 
 const F_ANAMNESE = [
-  ["#", "2. Queixa principal e história da doença atual"],
+  ["#", "1. Queixa principal e história da moléstia atual"],
   ["queixa", "Queixa principal (palavras do periciando)", "area"],
+  ["hma", "História da moléstia atual — como a doença se desenvolveu (resumo; sempre vai para o laudo)", "area"],
   ["cid", "Diagnóstico(s) alegado(s) / CID", "area"],
-  ["inicio", "Início e modo de instalação (súbito / insidioso; acidente típico, de trajeto ou doença)", "area"],
+  ["inicio", "Início e evolução (quando e como começou cada doença; datas confirmadas por exames)", "area"],
   ["relacaoTrabalho", "Relação que o periciando atribui ao trabalho", "area"],
-  ["sintomas", "Sintomas atuais: local, tipo, irradiação, frequência, intensidade (EVA 0–10)", "area"],
+  ["sintomas", "Sintomas atuais: local, lado e membro dominante, tipo, irradiação, frequência, intensidade (EVA 0–10)", "area"],
   ["fatores", "Fatores de piora / de melhora", "area"],
-  ["evolucao", "Evolução (melhora / estável / piora) e situação atual", "area"],
+  ["evolucao", "Situação atual (melhora / estável / piora)", "area"],
   ["medicacoes", "Medicações em uso (nome, dose, desde quando)", "area"],
   ["tratamentos", "Tratamentos: fisioterapia, infiltração, psicoterapia (período, nº de sessões)", "area"],
   ["cirurgias", "Cirurgias (tipo, data) e internações (data, motivo)", "area"],
   ["afastamentosHist", "Afastamentos: períodos, benefício INSS (B31 / B91), CAT (data, emitente)", "area"],
   ["dominante", "Membro dominante", "sel", [["", "—"], ["Destro", "Destro"], ["Canhoto", "Canhoto"], ["Ambidestro", "Ambidestro"]]],
-  ["#", "3. História ocupacional — Vínculo"],
+  ["#", "2. História ocupacional — Vínculo"],
   ["vinculo", "Empresa / reclamada; admissão; situação atual (ativo, afastado, desligado — data)", "area"],
   ["cargo", "Cargo e função real (CBO, se houver); setor; tempo na função", "area"],
-  ["#", "3. Atividade e organização do trabalho"],
+  ["#", "2. Atividade e organização do trabalho"],
   ["tarefas", "Tarefas executadas no dia típico (ciclo, produto, ferramentas)", "area"],
   ["jornada", "Jornada: horas/dia, turnos, horas extras, folgas, pausas", "area"],
   ["ritmo", "Ritmo e metas (produção por hora, cobrança, rodízio de tarefas)", "area"],
-  ["#", "3. Exigências ergonômicas"],
+  ["#", "2. Exigências ergonômicas"],
   ["postura", "Postura predominante (em pé, sentado, agachado, tronco fletido)", "area"],
   ["repetitividade", "Repetitividade (movimentos por minuto, se souber) e movimentos finos", "area"],
   ["carga", "Força / carga (peso em kg, frequência, distância)", "area"],
   ["biomecanica", "Membros acima do ombro, torção de punho, preensão forçada, vibração", "area"],
-  ["#", "3. Riscos e proteção"],
+  ["#", "2. Riscos e proteção"],
   ["riscos", "Riscos: físicos (ruído, calor, frio), químicos, biológicos, de acidentes", "area"],
   ["psicossociais", "Fatores psicossociais (metas abusivas, assédio, conflitos, violência)", "area"],
   ["epis", "EPIs fornecidos e uso; treinamento recebido", "area"],
-  ["#", "3. Documentos e trajetória"],
+  ["#", "2. Documentos e trajetória"],
   ["docsOcup", "Documentos ocupacionais: ASO (admissional / periódico / demissional), PCMSO, PGR, AET, LTCAT, PPP", "area"],
   ["acidente", "Acidente de trabalho: data, hora, como ocorreu, atendimento, testemunhas", "area"],
   ["retorno", "Retorno ao trabalho: restrições, readaptação, mudança de função", "area"],
-  ["#", "3. Trajetória ocupacional — empregos anteriores e posteriores (um por linha, em ordem cronológica, inclusive informal, autônomo e rural)"],
+  ["#", "2. Trajetória ocupacional — empregos anteriores e posteriores (um por linha, em ordem cronológica, inclusive informal, autônomo e rural)"],
   ["empAnteriores", "Empregos anteriores ao vínculo periciado: empresa / atividade | função | período e tempo | exposições semelhantes | acidente ou adoecimento (data, o que ocorreu, afastamento, CAT)", "area"],
   ["empPosteriores", "Empregos posteriores ao vínculo periciado: empresa / atividade | função | período e tempo | exposições semelhantes | acidente ou adoecimento (data, o que ocorreu, afastamento, CAT)", "area"],
   ["trabalhoAtual", "Trabalho atual: está trabalhando hoje? (onde, função, desde quando, jornada, se exerce a atividade com limitação ou restrição)", "area"],
-  ["#", "4. Antecedentes e hábitos"],
+  ["#", "3. Antecedentes e hábitos"],
   ["comorbidades", "Doenças prévias e comorbidades (DM, HAS, tireoide, reumatológicas, obesidade)", "area"],
   ["lesoesPrevias", "Lesões, cirurgias ou acidentes não ocupacionais", "area"],
   ["extralaborais", "Atividades extralaborais (esporte, segundo emprego, trabalho rural / doméstico pesado)", "area"],
   ["habitos", "Tabagismo, etilismo, outras substâncias", "area"],
   ["familiares", "Antecedentes familiares relevantes", "area"],
-  ["#", "5. Anamnese psiquiátrica (somente se houver queixa psíquica)"],
+  ["#", "4. Anamnese psiquiátrica (somente se houver queixa psíquica)"],
   ["psiQueixa", "Queixa psíquica, início e evento desencadeante relatado (assédio, acidente, violência, perda)", "area"],
   ["psiHumor", "Humor: tristeza, anedonia, desesperança, irritabilidade", "area"],
   ["psiAnsiedade", "Ansiedade: preocupação, crises de pânico, sintomas físicos", "area"],
@@ -372,10 +356,10 @@ const F_ANAMNESE = [
 const FUNC_OPTS = ["Sem ajuda", "Com dificuldade", "Não realiza"];
 
 const F_EXAME = [
-  ["#", "6. Exame físico — Geral"],
+  ["#", "5. Exame físico — Geral"],
   ["estadoGeral", "Estado geral; peso / altura / IMC; PA", "area"],
   ["marcha", "Marcha, postura, uso de órteses, cooperação", "area"],
-  ["#", "6. Segmento acometido (sempre comparar com o lado contralateral)"],
+  ["#", "5. Segmento acometido (sempre comparar com o lado contralateral)"],
   ["segmento", "Segmento e lado examinados", "text"],
   ["inspecao", "Inspeção (cicatriz, edema, atrofia, deformidade)", "area"],
   ["palpacao", "Palpação (dor, crepitação, pontos-gatilho)", "area"],
@@ -385,7 +369,7 @@ const F_EXAME = [
   ["testes", "Testes especiais (nome e resultado)", "area"],
   ["inconsistencia", "Sinais de inconsistência (testes não orgânicos, discrepâncias entre queixa e exame)", "area"],
   ["outrosSegmentos", "Outros segmentos examinados (repita o bloco para cada um)", "area"],
-  ["#", "7. Exame do estado mental (somente se houver queixa psíquica)"],
+  ["#", "6. Exame do estado mental (somente se houver queixa psíquica)"],
   ["aparencia", "Apresentação, higiene e atitude", "text"],
   ["consciencia", "Consciência e orientação", "text"],
   ["memoria", "Atenção e memória", "text"],
@@ -394,7 +378,7 @@ const F_EXAME = [
   ["percepcao", "Sensopercepção", "text"],
   ["fala", "Psicomotricidade e linguagem", "text"],
   ["juizo", "Juízo crítico e insight", "text"],
-  ["#", "8. Avaliação funcional (Sem ajuda / Com dificuldade / Não realiza — acrescente observação quando houver)"],
+  ["#", "7. Avaliação funcional (Sem ajuda / Com dificuldade / Não realiza — acrescente observação quando houver)"],
   ["alimentar", "Alimentar-se, higiene, vestir-se, banhar-se", "func"],
   ["deambular", "Deambular", "func"],
   ["emPe", "Permanecer em pé / sentado (tempo tolerado)", "func"],
@@ -594,7 +578,6 @@ const F_AVALIACAO = [
   ["concausa", "Concausa", "sel", OPC_DEC(["Sim", "Não"])],
   ["concausaGrau", "Grau da concausa", "sel", OPC_DEC([["Leve", "Leve (grau I)"], ["Moderado", "Moderado (grau II)"], ["Intenso", "Intenso (grau III)"], "Não se aplica"])],
   ["acidente", "Acidente de trabalho / doença ocupacional", "sel", OPC_DEC(["Sim", "Não", "Não se aplica"])],
-  ["internacao", "Indicação de internação (Lei 10.216/2001)", "sel", OPC_DEC(["Indicada", "Não indicada"])],
   ["obs", "Observações do perito", "area"]
 ];
 const avaliacaoTexto = c => {
@@ -718,6 +701,27 @@ const trechoDireto = (t, max, hr = 0.3, tr = 0.08) => {
 };
 const ORCAMENTO_DIRETO = 260000;
 
+/* v20: revisão de 07/12/2026 — identificação só no quadro DADOS DA PERÍCIA, HMA obrigatória, sem internação compulsória,
+   sem "limites da perícia" e "valoração jurídica", pontos de atenção só para o perito (idempotente) */
+const migrarV20 = (pc, def) => {
+  let mudou = false;
+  const st = id => (pc.steps || []).find(s => s.id === id), dst = id => def.DEFAULT_STEPS.find(s => s.id === id);
+  if ((pc.steps || []).some(s => s.id === "internacao")) { pc.steps = pc.steps.filter(s => s.id !== "internacao"); mudou = true; }
+  if (pc.modelos?.completo && /1\. IDENTIFICAÇÃO DO\(A\) PERICIANDO\(A\)\n1\.1\. Data e horário/.test(pc.modelos.completo)) { pc.modelos.completo = def.MODELO_ANAMNESE_1_4; mudou = true; }
+  const sec = st("secoes"); if (sec && !sec.prompt.includes("NÃO escreva seção de identificação")) { sec.prompt = dst("secoes").prompt; sec.nome = dst("secoes").nome; mudou = true; }
+  const con = st("conclusao");
+  if (con) {
+    let p = con.prompt;
+    const a = p.indexOf("\nAVALIAÇÃO PARA INTERNAÇÃO"); if (a >= 0) { const b = p.indexOf("\n\nFICHAMENTOS", a); p = p.slice(0, a) + (b >= 0 ? p.slice(b) : ""); }
+    p = p.replace(", acidente, internacao.", ", acidente.");
+    if (p.includes('"## LIMITES DA PERÍCIA"')) p = p.split("\n").filter(l => !l.startsWith('- "## LIMITES DA PERÍCIA"') && !l.startsWith('- "## PONTOS QUE DEPENDEM DE VALORAÇÃO JURÍDICA"')).join("\n").replace("SEÇÕES DE ABERTURA E FECHAMENTO (a plataforma posiciona no laudo):", "SEÇÃO DE ABERTURA (a plataforma posiciona no laudo):").replace('- "## SÍNTESE PARA O JUÍZO": até seis linhas — doença, incapacidade, nexo e percentual.', '- "## SÍNTESE PARA O JUÍZO": até seis linhas — doença, incapacidade, nexo e percentual.\n- NÃO escreva seções de "limites da perícia" nem de "pontos que dependem de valoração jurídica". Laudo enxuto: sem dados sem relevância pericial e sem repetir o que já foi dito.');
+    if (p !== con.prompt) { con.prompt = p; mudou = true; }
+  }
+  for (const id of ["infoadic", "finais"]) { const x = st(id), d = dst(id); if (x && d && ((id === "infoadic" && x.prompt.includes("e pontos de atenção. Não repita")) || (id === "finais" && x.prompt.includes('"## RESUMO DE INCONSISTÊNCIAS" —')))) { x.prompt = d.prompt; mudou = true; } }
+  if (pc.aux?.complementar?.includes("PONTOS QUE DEPENDEM DE VALORAÇÃO JURÍDICA")) { pc.aux.complementar = pc.aux.complementar.split("\n").map(l => l.startsWith("ABERTURA E FECHAMENTO:") ? (def.DEFAULT_AUX.complementar.split("\n").find(x => x.startsWith("ABERTURA:")) || l) : l).join("\n"); mudou = true; }
+  return mudou;
+};
+
 /* v19: anamnese pericial ocupacional — novo modelo das seções 1 a 9 e conclusão numerada conforme o tipo de laudo (idempotente) */
 const migrarV19 = (pc, def) => {
   let mudou = false;
@@ -728,7 +732,7 @@ const migrarV19 = (pc, def) => {
   if (con && con.prompt.includes("## 5. CONCLUSÃO MÉDICO-PERICIAL")) {
     con.prompt = con.prompt.replace('"## 5. CONCLUSÃO MÉDICO-PERICIAL" seguindo exatamente os itens 5.1 a 5.20', '"## {{N_CONC}}. CONCLUSÃO MÉDICO-PERICIAL" seguindo exatamente os itens {{N_CONC}}.1 a {{N_CONC}}.20').replace("LAUDO JÁ REDIGIDO (seções 1 a 4):", "LAUDO JÁ REDIGIDO (seções anteriores):").replace("nos itens 5.1 e 5.2 apresente", "nos itens {{N_CONC}}.1 e {{N_CONC}}.2 apresente"); mudou = true;
   }
-  if (pc.aux?.complementar?.includes('"## 5. CONCLUSÃO MÉDICO-PERICIAL (ATUALIZADA)"')) { pc.aux.complementar = pc.aux.complementar.replace('"## 5. CONCLUSÃO MÉDICO-PERICIAL (ATUALIZADA)"', '"## {{N_CONC}}. CONCLUSÃO MÉDICO-PERICIAL (ATUALIZADA)"'); mudou = true; }
+  if (pc.aux?.complementar?.includes('"## 5. CONCLUSÃO MÉDICO-PERICIAL (ATUALIZADA)"')) { pc.aux.complementar = pc.aux.complementar.split('"## 5. CONCLUSÃO MÉDICO-PERICIAL (ATUALIZADA)"').join('"## {{N_CONC}}. CONCLUSÃO MÉDICO-PERICIAL (ATUALIZADA)"'); mudou = true; }
   return mudou;
 };
 
@@ -811,6 +815,6 @@ const SH = (() => {
   return { fmtDate, benefLabel, CATS, catLabel, getPath, norm, cidLine, restr, testesCount, testesTexto };
 })();
 
-  const api = { DEFAULT_PROFILE, TIPO_PADRAO, CAB_JEF, TAB_DOENCA, DEFAULT_QTEMPLATES, BENEFICIOS, F_PROCESSO, F_PERICIANDO, F_ANAMNESE, FUNC_OPTS, F_EXAME, QUESITO_GRUPOS, TESTES, TEST_RES, MEDIDAS, GONIO, GONIO_SEG, DEFAULT_PADRAO, DEFAULT_PROFILE_PERITO, tierFor, prepDocText, DEFAULT_MODULOS, modulosSugeridos, OPC_DEC, F_AVALIACAO, avaliacaoTexto, avalCampoVisivel, avaliacaoPendentes, migrarPromptsV6, migrarAuxV7, DECISAO_COMP, migrarV8, indiretaTexto, migrarV9, migrarV10, migrarV11, migrarV12, migrarV13, migrarV14, trechoDireto, ORCAMENTO_DIRETO, migrarV19, migrarV18, migrarV17, migrarV16, migrarV15, compactarTexto, SH };
+  const api = { DEFAULT_PROFILE, TIPO_PADRAO, CAB_JEF, TAB_DOENCA, DEFAULT_QTEMPLATES, BENEFICIOS, F_PROCESSO, F_PERICIANDO, F_ANAMNESE, FUNC_OPTS, F_EXAME, QUESITO_GRUPOS, TESTES, TEST_RES, MEDIDAS, GONIO, GONIO_SEG, DEFAULT_PADRAO, DEFAULT_PROFILE_PERITO, tierFor, prepDocText, DEFAULT_MODULOS, modulosSugeridos, OPC_DEC, F_AVALIACAO, avaliacaoTexto, avalCampoVisivel, avaliacaoPendentes, migrarPromptsV6, migrarAuxV7, DECISAO_COMP, migrarV8, indiretaTexto, migrarV9, migrarV10, migrarV11, migrarV12, migrarV13, migrarV14, trechoDireto, ORCAMENTO_DIRETO, migrarV20, migrarV19, migrarV18, migrarV17, migrarV16, migrarV15, compactarTexto, SH };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else Object.assign(root, api);
 })(typeof window !== "undefined" ? window : globalThis);

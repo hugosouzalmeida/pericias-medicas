@@ -161,6 +161,7 @@ async function loadAll() {
     if (S.prompts.modelos.simplificado?.startsWith("LAUDO MÉDICO PERICIAL (SIMPLIFICADO")) S.prompts.modelos.simplificado = S.prompts.modelos.simplificado.replace(/^[^\n]*/, MODELO_ANAMNESE_SIMPLES.split("\n")[0] || "");
   }
   if (qt && Array.isArray(qt.list)) S.qt = qt.list;
+  limparQt();
   if (ix && Array.isArray(ix.cases)) S.index = ix;
   if ((S.prompts.v || 0) < 2) {          // v2: conclusão e conclusão simplificada no final do laudo
     const cc = S.prompts.steps.find(s => s.id === "conclusao"); if (cc && cc.ordemLaudo === 50) cc.ordemLaudo = 90;
@@ -203,12 +204,18 @@ async function loadAll() {
     if (S.prompts.rules) S.prompts.steps = migrarPromptsV6(S.prompts.steps, DEFAULT_STEPS);
     S.prompts.v = 15; if (S.admin && pr && S.prompts.rules) savePrompts();
   }
-  if (S.prompts.rules && typeof DEFAULT_AUX !== "undefined" && (migrarV16(S.prompts, DEFAULT_AUX) | migrarV17(S.prompts, DEFAULT_AUX) | migrarV18(S.prompts) | migrarV19(S.prompts, { MODELO_ANAMNESE_1_4, DEFAULT_STEPS })) && S.admin && pr) savePrompts();
+  if (S.prompts.rules && typeof DEFAULT_AUX !== "undefined" && (migrarV16(S.prompts, DEFAULT_AUX) | migrarV17(S.prompts, DEFAULT_AUX) | migrarV18(S.prompts) | migrarV19(S.prompts, { MODELO_ANAMNESE_1_4, DEFAULT_STEPS }) | migrarV20(S.prompts, { MODELO_ANAMNESE_1_4, DEFAULT_STEPS, DEFAULT_AUX })) && S.admin && pr) savePrompts();
   const sg = await KV.get("assinatura"); if (sg?.d) { S.assinatura = sg.d; S.sigSize = { w: sg.w || 600, h: sg.h || 200 }; }
 }
 const saveProfile = () => KV.set("profile", S.profile);
 const savePrompts = () => S.admin && KV.set("config/prompts", S.prompts);
 const saveQt = () => S.admin && KV.set("config/qtemplates", { list: S.qt });
+function limparQt() {   // 07/12/2026: sem internação compulsória; quesitos do TRT vêm dos autos (o modelo do JEF não é sugerido para trabalhista)
+  let mudou = false;
+  if (S.qt.some(t => t.id === "internacao")) { S.qt = S.qt.filter(t => t.id !== "internacao"); mudou = true; }
+  for (const t of S.qt) if (t.id === "auxacidente" && (t.tags || []).includes("trabalhista")) { t.tags = t.tags.filter(x => x !== "trabalhista"); mudou = true; }
+  if (mudou) saveQt();
+}
 const saveModulos = () => KV.set("modulos", { list: S.modulos });
 const savePadrao = () => S.admin && KV.set("config/padrao", S.padrao);
 
