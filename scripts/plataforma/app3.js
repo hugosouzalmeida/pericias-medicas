@@ -159,7 +159,7 @@ document.addEventListener("click", e => {
     compgerar: () => compGerar(),
     newcomp: async () => { const c = newCase(); c.processo.data = ""; c.processo.local = ""; c.complementar = { so: true }; /* data e local da perícia original vêm do laudo anterior */ S.cur = c; S.out = { outputs: {} }; S.html = null; S.htmlP = null; S.htmlC = null; S.doc = "comp"; S.texts = {}; S.fich = {}; S.files = {}; S.thumbs = {}; S.aiFilled = new Set(); S.tab = "laudo"; S.autoRun = null; await saveCaseNow(); location.hash = "#caso-" + c.id; },
     docx: () => exportDocx(),
-    pdf: async () => { if (!S.html) { toast("Monte o laudo primeiro.", "err"); return; } if (await confOkParaExportar()) savePdf(buildFinal(S.html)); },
+    pdf: async () => { if (!S.html) { toast("Monte o laudo primeiro.", "err"); return; } const er = validarLaudo(S.html); if (er.length) { bloquearPdf(er); return; } if (await confOkParaExportar()) savePdf(buildFinal(S.html)); },
     pdfconf: () => { if (!S.html) { toast("Monte o laudo primeiro.", "err"); return; } savePdf(buildFinal(S.html, { final: false }), " - CONFERENCIA"); },
     sigclear: () => sigClear(),
     sigsave: () => sigSave(),
@@ -396,7 +396,7 @@ async function ficharDocs(docs, signal) {
 async function pool(items, n, fn) { let i = 0; await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) await fn(items[i++]); })); }
 
 /* ---------- variáveis dos prompts ---------- */
-const nConc = () => tipoLaudo() === "simplificado" ? 5 : 10;   // nº da seção de conclusão: 10 no modelo completo (anamnese ocupacional), 5 no simplificado
+const nConc = () => tipoLaudo() === "simplificado" ? 5 : 9;   // nº da seção de conclusão: 9 no modelo completo (anamnese ocupacional, seções 1 a 8), 5 no simplificado
 const lines = (group, defs) => defs.filter(d => d[0] !== "#" || group === "anamnese" || group === "exame").map(([k, l]) => { if (k === "#") return `### ${l}`; let v = getPath(S.cur, group + "." + k); if (k === "beneficio") v = benefLabel(v); return `- ${l}: ${String(v ?? "").trim() || "[não preenchido]"}`; }).join("\n");
 async function fichamentos() {
   const out = [], semFicha = [];
@@ -555,7 +555,7 @@ async function runOneStep(s, ctl, onText) {
 async function runPipeline(onlyId) {
   if (!needAI() || S.running) return;
   const steps = activeSteps().filter(s => !onlyId || s.id === onlyId);
-  if (!onlyId) { await buscarCidsDocs(true); if (!(await confirmarPendenciasExame())) return; }
+  if (!onlyId) { await buscarCidsDocs(true); if (!(await confirmarPendenciasExame())) return; if (!temQuesitosJuizo(S.cur)) toast("Falta marcar os quesitos do Juízo (aba Quesitos). Sem marcação, a seção de quesitos do Juízo não entra no laudo.", ""); }
   const ctl = new AbortController(); S.running = { ctl, steps: new Set(), label: "", text: "" };
   const caseId = S.cur.id, t0 = Date.now();
   try {
@@ -615,7 +615,7 @@ function md(s) {
 function assinaturaMd(data) {
   const c = S.cur, p = S.profile, loc = p.cidade || c.processo.local || "";
   const sigImg = S.assinatura ? `<p class="sig sigimgp"><img class="sigimg" data-sig="1" src="${S.assinatura}" alt="Assinatura do perito"></p>` : "";
-  return `\n\n${loc ? loc + ", " : ""}${dataExtenso(data)}.\n\n${sigImg}\n\n<p class="sig${S.assinatura ? " nomt" : ""}">______________________________________<br><b>${esc(p.nome)}</b><br>Médico Perito — ${esc(p.crm)}${p.especialidade ? "<br>" + esc(p.especialidade) : ""}</p>`;
+  return `\n\n${loc ? loc + ", " : ""}${dataExtenso(data)}.\n\n${sigImg}\n\n<p class="sig${S.assinatura ? " nomt" : ""}">______________________________________<br><b>${esc(p.nome)}</b><br>Médico Perito — ${esc(fmtCRM(p.crm))}${p.especialidade ? "<br>" + esc(p.especialidade) : ""}</p>`;
 }
 function montarLaudo() {
   if (S.doc === "comp") setDoc("principal", true);
@@ -1049,6 +1049,7 @@ async function wordCorrigido(file) {
       actions: [{ label: "Cancelar", value: 0, cls: "" }, { label: "Só gerar o PDF", value: 1, cls: "" }, { label: "Gerar PDF e atualizar a folha", value: 2, cls: "primary" }] });
     if (!ch) return;
     if (ch === 2) { S.html = tmp.innerHTML; if (S.doc === "comp") S.htmlC = S.html; else S.htmlP = S.html; KV.set(htmlKey(), { html: S.html }); render(); }
+    { const er = validarLaudo(tmp.innerHTML); if (er.length) { bloquearPdf(er); return; } }
     await savePdf(buildFinal(tmp.innerHTML), " - final");   // PDF para o PJe: sem inconsistências marcadas, sugestões, trechos a conferir ou comentários da IA
   } catch (e) { console.error(e); toast("Não foi possível ler este arquivo Word (.docx).", "err"); }
 }
@@ -1113,7 +1114,8 @@ async function aiCompletar(quiet) {
 
 
 /* ===================== LAUDO FINAL × LAUDO DE CONFERÊNCIA ===================== */
-const FINAL_DROP = /^(#+\s*)?(RESUMO DE INCONSIST|PONTOS QUE O PERITO PODE MELHORAR)/i;
+const FINAL_DROP = /^(#+\s*)?(\d+\.\s*)?(RESUMO DE INCONSIST|PONTOS QUE O PERITO PODE MELHORAR|PONTOS DE ATEN[ÇC][ÃA]O|PONTOS A CONFERIR|LIMITES DA PER[ÍI]CIA|PONTOS QUE DEPENDEM DE VALORA|TESTES ESPECIAIS SUGERIDOS|ALERTA DE PROMPT OCULTO)/i;   // só para o perito: não vão para o laudo do Juízo
+const FINAL_DROP_PRINCIPAL = /^(#+\s*)?(\d+\.\s*)?(CONCLUS[ÃA]O SIMPLIFICADA|CONSIDERA[ÇC][ÕO]ES FINAIS|S[ÍI]NTESE PARA O JU[ÍI]ZO)/i;   // no laudo principal a síntese fica na tabela da conclusão   // só para o perito: não vão para o laudo do Juízo
 const VAZIO = /^\(?\s*(n[aã]o\s+(informad|registrad|avaliad|documentad|realizad|preenchid)[oa]s?(\s+(nos|nas|no|na|pelo|pela|em)\s+[a-zà-ú ]{2,30})?|\[n[aã]o preenchido\]|—|–|-)\s*\)?\.?$/i;
 const txtOf = h => { const d = document.createElement("div"); d.innerHTML = h; return d.textContent; };
 function pruneEmpty(el) {
@@ -1126,24 +1128,224 @@ function pruneEmpty(el) {
   }
   if (el.matches("ul,ol") && !el.querySelector("li")) el.remove();
 }
+/* ===================== LAUDO LIMPO: redação final, opções, itens vazios, ordem e numeração ===================== */
+const FRASES_PROIBIDAS = /(esta anota[çc][ãa]o consta do material|sem confirma[çc][ãa]o no campo do exame|nos dados recebidos|depende de defini[çc][ãa]o do perito|a conclus[ãa]o depende d|resposta amb[íi]gua|n[ãa]o avali[áa]vel|ano incerto|sem fundamento cl[íi]nico|n[ãa]o registrad[oa]s? no exame|n[ãa]o registrad[oa]s? pelo perito)/i;
+const TROCAS_PROIBIDAS = [
+  [/,?\s*(conforme|segundo)\s+(a\s+)?(decis[ãa]o|avalia[çc][ãa]o|defini[çc][ãa]o)\s+d[oa]\s+perit[oa]\b/gi, ""],
+  [/\s*\(\s*registrad[oa]s?\s*\)/gi, ""], [/,?\s*conforme registrad[oa]s?\b/gi, ""], [/,?\s*registrad[oa]s?\s+pel[oa]\s+perit[oa]\b/gi, ""],
+  [/\bSugest[ãa]o\s*:\s*/gi, ""]
+];
+function limparPontuacao(t) {
+  return t.replace(/\(\s*\)/g, "").replace(/\s*[—–-]\s*([.;,])/g, "$1").replace(/,\s*([.;])/g, "$1").replace(/([.;:,])(\s*[.;,])+(?!\.)/g, (m, a) => (a === ":" ? ":" : a === "," ? "," : a)).replace(/:\s*\./g, ":").replace(/,\s*\./g, ".").replace(/\s+([.,;:])(?=\s|$)/g, "$1").replace(/(\S)\.{2}(?!\.)/g, "$1.").replace(/ {2,}/g, " ");
+}
+function limparRedacao(root) {
+  root.querySelectorAll("p, li").forEach(p => {
+    if (/^\s*Sugest[ãa]o\s*:/i.test(p.textContent)) { p.remove(); return; }
+    if (!/Sugest[ãa]o\s*:/i.test(p.textContent)) return;
+    const segs = p.innerHTML.split(/<br\s*\/?>/i), keep = segs.filter(sg => !/^\s*Sugest[ãa]o\s*:/i.test(txtOf(sg)));
+    if (keep.length !== segs.length) p.innerHTML = keep.join("<br>");
+  });
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
+  while (w.nextNode()) if (!w.currentNode.parentElement.closest(".sig")) nodes.push(w.currentNode);
+  for (const n of nodes) {
+    let v = n.nodeValue;
+    for (const [re, b] of TROCAS_PROIBIDAS) v = v.replace(re, b);
+    if (FRASES_PROIBIDAS.test(v)) v = (v.match(/[^.;!?]+[.;!?]*\s*|[.;!?]+\s*/g) || [v]).filter(f => !FRASES_PROIBIDAS.test(f)).join("");
+    v = limparPontuacao(v);
+    if (v !== n.nodeValue) n.nodeValue = v;
+  }
+}
+/* "( ) Sim (X) Não" → "Não."; nos quesitos, resposta de Sim/Não sai como "Resposta: Sim." */
+function normalizarOpcoes(root) {
+  const OP = /\(\s*([xX✓✔]?)\s*\)\s*([^()\n]*?)(?=\s*\(\s*[xX✓✔]?\s*\)|\s*[—–]\s|\s*[;:]|\s*$)/g;
+  root.querySelectorAll("p, li, td").forEach(b => {
+    const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) {
+      const n = w.currentNode, v = n.nodeValue; if (!/\(\s*[xX✓✔]?\s*\)/.test(v)) continue;
+      const ms = [...v.matchAll(OP)]; if (ms.length < 2) continue;
+      const escolhidas = ms.filter(m => m[1]).map(m => m[2].trim().replace(/[.,;]$/, ""));
+      if (!escolhidas.length) continue;                                  // nada marcado: a validação aponta para o perito
+      const a = ms[0].index, z = ms[ms.length - 1].index + ms[ms.length - 1][0].length;
+      n.nodeValue = v.slice(0, a) + escolhidas.join(" e ") + "." + v.slice(z).replace(/^\s*\.?/, " ");
+    }
+  });
+  let inQ = false;
+  for (const el of Array.from(root.children)) {
+    if (/^H[12]$/.test(el.tagName)) { inQ = /QUESITO/i.test(el.textContent); continue; }
+    if (!inQ) continue;
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), alvo = [];
+    while (w.nextNode()) {
+      const n = w.currentNode, ant = n.previousSibling;
+      if (n.parentElement.closest("strong, b, th")) continue;
+      const inicio = !ant ? n.parentElement.firstChild === n : ant.nodeName === "BR" || /^(STRONG|B)$/.test(ant.nodeName);
+      if (inicio && /^\s*(?:\(\s*[xX]\s*\)\s*)?(Sim|Não)\b/.test(n.nodeValue) && !/^\s*Resposta:/i.test(n.nodeValue)) alvo.push(n);
+    }
+    for (const n of alvo) { const m = /^\s*(?:\(\s*[xX]\s*\)\s*)?(Sim|Não)\b[\s.,;:—–-]*/.exec(n.nodeValue); const resto = n.nodeValue.slice(m[0].length); n.nodeValue = (n.previousSibling && n.previousSibling.nodeName !== "BR" ? " " : "") + `Resposta: ${m[1]}.` + (resto ? " " + resto : ""); }
+  }
+}
+const VAZIO_FINAL = /^\(?\s*(n[aã]o\s+(informad|registrad|avaliad|documentad|realizad|preenchid|se aplica|consta)[oa]s?(\s+(nos|nas|no|na|pelo|pela|em|ao|à)\s+[a-zà-ú ]{2,40})?|prejudicad[oa]|\[n[aã]o preenchido\]|sem (informa[çc][ãa]o|dados?)|—|–|-|\.|)\s*\)?\.?$/i;
+function removerItensVazios(root) {
+  let inQ = false;
+  for (const el of Array.from(root.children)) {
+    if (/^H[12]$/.test(el.tagName)) { inQ = /QUESITO/i.test(el.textContent); continue; }
+    if (el.classList?.contains("sig") || el.classList?.contains("sigimgp")) continue;
+    const blocos = el.matches("p,li") ? [el] : Array.from(el.querySelectorAll("p,li"));
+    for (const b of blocos) {
+      if (!root.contains(b)) continue;   // a raiz é um rascunho fora da página: isConnected não serve
+      const segs = b.innerHTML.split(/<br\s*\/?>/i);
+      const keep = segs.filter(sg => {
+        const t = txtOf(sg).trim(); if (!t) return false;
+        if (!inQ && /^n[ãa]o realizad[oa]s?\.?$/i.test(t)) return false;
+        const m = /^(.{1,160}?[:?])\s*(.*)$/.exec(t);
+        if (m && !inQ && /^([a-z]\)\s*[^:]{1,40}:\s*)+$/i.test(m[2].trim())) return false;   // "Filiação: a) Mãe: b) Pai:" sem nada
+        return !(m && !inQ && VAZIO_FINAL.test(m[2].trim()));
+      });
+      // subtítulo numerado ("3.1. Exame físico geral") que ficou sem nenhum item embaixo
+      const sub = x => /^\d+(\.\d+)+\.?\s+[^:?]{2,80}$/.test(txtOf(x).trim());
+      for (let k = keep.length - 1; k >= 0; k--) if (!inQ && sub(keep[k]) && (k === keep.length - 1 || sub(keep[k + 1]))) keep.splice(k, 1);
+      if (keep.length !== segs.length) { if (!keep.some(sg => txtOf(sg).trim())) b.remove(); else b.innerHTML = keep.join("<br>"); }
+    }
+    el.querySelectorAll?.("tr").forEach(tr => { const tds = Array.from(tr.children); if (tds.length >= 2 && !tr.closest("thead") && tds.slice(1).every(td => VAZIO_FINAL.test(td.textContent.trim()))) tr.remove(); });
+    if (el.matches?.("ul,ol") && !el.querySelector("li")) el.remove();
+  }
+  root.querySelectorAll("p, li").forEach(p => { if (!p.textContent.trim() && !p.querySelector("img")) p.remove(); });
+}
+function removerSecoesVazias(root) {
+  const kids = Array.from(root.children);
+  kids.forEach((h, i) => {
+    if (!/^H[23]$/.test(h.tagName)) return;
+    let n = h.nextElementSibling, tem = false;
+    while (n && !(/^H[1-3]$/.test(n.tagName) && (h.tagName === "H3" || n.tagName !== "H3"))) { if (n.textContent.trim() || n.querySelector?.("img")) { tem = true; break; } n = n.nextElementSibling; }
+    if (!tem && !/DADOS DA PER/i.test(h.textContent)) h.remove();
+  });
+}
+const ehFimDoc = e => e.matches?.(".sig, .sigimgp") || !!e.querySelector?.("img[data-sig]") || (e.tagName === "P" && /^[^,]{2,60},\s*\d{1,2}º?\s+de\s+\S+\s+de\s+\d{4}\.?$/.test(e.textContent.trim()));
+/* a conclusão é o último item técnico; depois dela só referências, local/data e assinatura */
+function ordenarSecoes(root) {
+  const blocos = [], resto = [], fim = [];
+  let atual = null;
+  for (const el of Array.from(root.children)) {
+    if (ehFimDoc(el)) { fim.push(el); atual = null; continue; }
+    if (el.tagName === "H1") { if (!blocos.length) { resto.push(el); continue; } }
+    if (el.tagName === "H2" || el.tagName === "H1") { atual = { h: el, els: [el] }; blocos.push(atual); continue; }
+    if (atual) atual.els.push(el); else resto.push(el);
+  }
+  const ehConc = b => /CONCLUS[ÃA]O M[ÉE]DICO|^\s*\d+\.\s*CONCLUS[ÃA]O\b/i.test(b.h.textContent);
+  const ehRef = b => /REFER[ÊE]NCIAS/i.test(b.h.textContent);
+  const conc = blocos.filter(ehConc); if (!conc.length) return;
+  const outros = blocos.filter(b => !ehConc(b) && !ehRef(b)), refs = blocos.filter(ehRef);
+  const ordem = [...resto, ...outros.flatMap(b => b.els), ...conc.flatMap(b => b.els), ...refs.flatMap(b => b.els), ...fim];
+  for (const e of ordem) root.appendChild(e);
+}
+/* numeração sequencial das seções numeradas (1, 2, 3… sem saltos), com os itens internos acompanhando */
+function renumerarSecoes(root) {
+  let n = 0, de = null, para = null;
+  for (const el of Array.from(root.children)) {
+    if (el.tagName === "H2") {
+      const m = /^(\s*)(\d+)\.(\s+)/.exec(el.textContent);
+      if (m) { n++; de = m[2]; para = String(n); const f = el.firstChild; if (f?.nodeType === 3) f.nodeValue = f.nodeValue.replace(/^(\s*)\d+\./, `$1${para}.`); else el.innerHTML = el.innerHTML.replace(/^(\s*)\d+\./, `$1${para}.`); }
+      else { de = para = null; }
+      continue;
+    }
+    if (!de || de === para) continue;
+    const re = new RegExp("^(\\s*)" + de + "\\.(\\d)");
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) { const t = w.currentNode; if (re.test(t.nodeValue) && !t.previousSibling) t.nodeValue = t.nodeValue.replace(re, `$1${para}.$2`); }
+  }
+}
+
+/* ===================== VALIDAÇÃO ANTES DO PDF (painel do perito) ===================== */
+const prazoMeses = t => { const m = /(\d+(?:[.,]\d+)?)\s*(dia|semana|m[eê]s|meses|ano)/i.exec(String(t || "")); if (!m) return null; const v = parseFloat(m[1].replace(",", ".")); return /dia/i.test(m[2]) ? v / 30 : /semana/i.test(m[2]) ? v / 4.3 : /ano/i.test(m[2]) ? v * 12 : v; };
+const normData = t => { const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})|(\d{1,2})\/(\d{4})/.exec(String(t || "")); return !m ? "" : m[3] ? `${m[1].padStart(2, "0")}/${m[2].padStart(2, "0")}/${m[3]}` : `${m[4].padStart(2, "0")}/${m[5]}`; };
+function secoesDe(root) {
+  const out = []; let cur = null;
+  for (const el of Array.from(root.children)) { if (/^H[12]$/.test(el.tagName)) { cur = { t: el.textContent.trim(), els: [] }; out.push(cur); } else if (cur) cur.els.push(el); }
+  return out;
+}
+function validarLaudo(html, { comp = S.doc === "comp" } = {}) {
+  const erros = [], c = S.cur || {}, a = c.avaliacao || {}, add = (m, x) => { if (erros.length < 40 && !erros.includes(m + (x ? ": " + x : ""))) erros.push(m + (x ? ": " + x : "")); };
+  const curto = t => { t = String(t || "").replace(/\s+/g, " ").trim(); return t.length > 110 ? t.slice(0, 107) + "…" : t; };
+  const draft = document.createElement("div"); draft.innerHTML = html;
+  for (const sec of secoesDe(draft)) {
+    const qj = /QUESITOS? DO JU[ÍI]ZO/i.test(sec.t), conc = /CONCLUS[ÃA]O/i.test(sec.t) && !/SIMPLIFICADA|RATIFICADA/i.test(sec.t);
+    if (!qj && !conc) continue;
+    const onde = qj ? "Quesito do Juízo pendente" : "Conclusão com pendência";
+    for (const el of sec.els) {
+      el.querySelectorAll?.("span.red, span.investigar").forEach(s => add(onde, curto(s.textContent)));
+      el.querySelectorAll?.("span.sugestao").forEach(s => add(qj ? "Quesito do Juízo com sugestão da IA não decidida (Concordo / Altero)" : "Conclusão com sugestão da IA não decidida (Concordo / Altero)", curto(s.textContent)));
+      if (qj && /^\s*Prejudicad[oa]\.?\s*$/i.test(el.textContent)) add("Quesito do Juízo respondido só com \"Prejudicado\"");
+      if (conc) for (const m of el.textContent.matchAll(/[^.“"]*\b(prov[áa]ve(?:l|is)|provavelmente|a definir|hip[óo]teses?)\b[^.”"]*/gi)) add("Termo de dúvida na conclusão", curto(m[0]));
+    }
+    if (qj) {   // pergunta em negrito seguida de outra pergunta, sem resposta
+      const els = sec.els.filter(e => e.textContent.trim());
+      els.forEach((e, i) => { const q = e.querySelector?.("strong")?.textContent.trim() === e.textContent.trim() && /\?\s*$|^\s*\d+[.)]/.test(e.textContent); const prox = els[i + 1]; if (q && (!prox || prox.querySelector?.("strong")?.textContent.trim() === prox.textContent.trim() || /^H/.test(prox.tagName))) add("Quesito do Juízo sem resposta", curto(e.textContent)); });
+    }
+  }
+  draft.querySelectorAll("p, li, td").forEach(b => {
+    const c2 = b.cloneNode(true); c2.querySelectorAll("span.red, span.investigar, span.excesso").forEach(x => x.remove());
+    const t = c2.textContent, vazias = (t.match(/\(\s*\)/g) || []).length, marcadas = (t.match(/\(\s*[xX✓✔]\s*\)/g) || []).length;
+    if (vazias >= 2 && !marcadas) add("Opção não marcada", curto(t.slice(Math.max(0, t.search(/\(\s*\)/) - 60), t.search(/\(\s*\)/) + 60)));
+  });
+  const fin = buildFinal(html), txt = fin.textContent;
+  for (const m of txt.matchAll(/[^.\n]*(conforme (a )?(decis[ãa]o|avalia[çc][ãa]o) do perito|segundo decis[ãa]o do perito|depende de defini[çc][ãa]o do perito|a conclus[ãa]o depende d|nos dados recebidos)[^.\n]*/gi)) add("Termo proibido", curto(m[0]));
+  if (!comp) {
+    const sim = v => String(v || "").trim();
+    if (sim(a.incap) === "Sim" && !sim(a.dii)) add("Incapacidade presente sem DII (aba Avaliação do perito)");
+    if (sim(a.tipo) === "Total" && sim(a.percentual) && parseFloat(String(a.percentual).replace(",", ".")) !== 100) add(`Incapacidade total com percentual de ${sim(a.percentual)}% — incapacidade total corresponde a 100%`);
+    if (sim(a.duracao) === "Temporária" && !sim(a.prazo)) add("Incapacidade temporária sem prazo estimado de recuperação (aba Avaliação do perito)");
+    if (/loas/i.test(c.processo?.beneficio || "")) {
+      if (!sim(a.impedimentoLP)) add("Benefício assistencial: defina se há impedimento de longo prazo (art. 20, § 10, Lei 8.742/1993)");
+      const pm = prazoMeses(a.prazo);
+      if (sim(a.impedimentoLP) === "Sim" && sim(a.duracao) === "Temporária" && pm != null && pm < 24) add(`Contradição: impedimento de longo prazo com prazo de recuperação de ${sim(a.prazo)} (menos de 2 anos)`);
+      if (sim(a.impedimentoLP) === "Não" && sim(a.duracao) === "Permanente") add("Contradição: incapacidade permanente sem impedimento de longo prazo");
+    }
+    const valores = (re, nome, esperado) => {
+      const set = new Set(); for (const m of txt.matchAll(re)) set.add(normData(m[2]));
+      set.delete(""); if (set.size > 1) add(`${nome} com valores diferentes no laudo`, [...set].join(" × "));
+      const e = normData(esperado); if (e && set.size && !set.has(e)) add(`${nome} do laudo (${[...set].join(", ")}) diferente da Avaliação do perito (${e})`);
+    };
+    valores(/(\bDII\b|in[íi]cio da incapacidade)[^.\n|]{0,50}?(\d{1,2}\/\d{1,2}\/\d{4}|\d{1,2}\/\d{4})/gi, "DII", a.dii);
+    valores(/(\bDID\b|in[íi]cio da doen[çc]a)[^.\n|]{0,50}?(\d{1,2}\/\d{1,2}\/\d{4}|\d{1,2}\/\d{4})/gi, "DID", a.did);
+    const pcts = new Set(); for (const m of txt.matchAll(/(redu[çc][ãa]o|percentual)[^.\n|]{0,60}?(\d{1,3}(?:[.,]\d)?)\s?%/gi)) pcts.add(m[2].replace(",", "."));
+    if (pcts.size > 1) add("Percentual de redução com valores diferentes no laudo", [...pcts].map(x => x + "%").join(" × "));
+    const secs = secoesDe(fin), cidsDe = f => new Set(secs.filter(x => f(x.t)).flatMap(x => x.els.map(e => e.textContent)).join(" ").match(/\b[A-TV-Z]\d{2}(?:\.\d{1,2})?\b/g) || []);
+    const cc = cidsDe(t => /CONCLUS[ÃA]O/i.test(t)), cq = cidsDe(t => /QUESITO/i.test(t));
+    const fora = [...cq].filter(x => cc.size && !cc.has(x) && ![...cc].some(y => y.startsWith(x) || x.startsWith(y)));
+    if (fora.length) add("CID nos quesitos diferente do CID da conclusão", fora.join(", ") + " × " + [...cc].join(", "));
+  }
+  return erros;
+}
+function pendenciasRevisao(html) {   // alertas que ficam só no painel do perito (não vão para o PDF)
+  const d = document.createElement("div"), out = []; d.innerHTML = html;
+  d.querySelectorAll("span.red, span.investigar").forEach(s => { const t = s.textContent.replace(/\s+/g, " ").trim(); if (t && out.length < 60 && !out.includes(t)) out.push(t); });
+  return out;
+}
+function bloquearPdf(erros) {
+  modal({ title: "PDF bloqueado — revise antes de gerar", body: `<p>O laudo final ainda tem pontos que precisam da sua decisão. Corrija na folha ou na aba Avaliação do perito e gere de novo:</p><ul class="vallist">${erros.map(e => `<li>${esc(e)}</li>`).join("")}</ul>`, actions: [{ label: "Entendi", primary: true }] });
+}
+
 /* final: sem inconsistências, sem pontos a melhorar, sem itens vazios (fora dos quesitos), sem vermelho */
 function buildFinal(html, { final = true } = {}) {
   const root = document.createElement("div"); root.innerHTML = tirarTituloDuplicado(html);
   root.querySelectorAll("img[data-sig]").forEach(i => { if (S.assinatura) i.src = S.assinatura; else i.closest("p")?.remove(); });
   if (!S.assinatura) root.querySelectorAll("p.sig.nomt").forEach(p => p.classList.remove("nomt"));
   if (!final) return root;
-  let drop = false, inQ = false;
+  const principal = S.doc !== "comp";
+  let drop = false;
   for (const el of Array.from(root.children)) {
-    if (/^H[1-3]$/.test(el.tagName) && el.tagName !== "H3") { const t = el.textContent.trim(); drop = FINAL_DROP.test(t); inQ = /QUESITO/i.test(t); }
-    else if (el.tagName === "H3" && drop) { /* subtítulos dentro da seção removida */ }
-    if (drop) { el.remove(); continue; }
-    if (!inQ && !el.classList.contains("sig")) pruneEmpty(el);
+    if (/^H[12]$/.test(el.tagName)) { const t = el.textContent.trim(); drop = FINAL_DROP.test(t) || (principal && FINAL_DROP_PRINCIPAL.test(t)); }
+    if (drop) el.remove();
   }
-  root.querySelectorAll("span.investigar, span.excesso, span.sugestao").forEach(s => s.remove());     // fora do laudo final (sugestão não confirmada também)
+  // tudo o que é da revisão do perito sai: sugestões não aceitas, pontos a investigar/conferir e alertas em vermelho
+  root.querySelectorAll("span.investigar, span.excesso, span.sugestao, span.red").forEach(s => s.remove());
   root.querySelectorAll("span.corrigido").forEach(s => s.replaceWith(...s.childNodes));
-  semIntervencaoIA(root);                                                              // nenhum comentário da IA no final
-  root.querySelectorAll("span.red").forEach(s => s.replaceWith(...s.childNodes));       // dado do caso fica, sem vermelho
-  root.querySelectorAll("p, li").forEach(p => { if (!p.textContent.trim() && !p.querySelector("img")) p.remove(); });
+  root.normalize();                                                                  // junta os pedaços de texto que sobraram em volta das marcações
+  normalizarOpcoes(root);                                                            // antes de tudo: "( ) Não (X) Sim" → "Sim."
+  semIntervencaoIA(root);
+  limparRedacao(root);
+  removerItensVazios(root);
+  if (principal) { ordenarSecoes(root); renumerarSecoes(root); }
+  removerSecoesVazias(root);
   return root;
 }
 
@@ -1267,7 +1469,6 @@ async function aiTudo() {
     set("ques", "run"); if (c.docs.some(d => (d.fichOk || d.chars) && d.categoria !== "imagens")) await aiQuesitos(true); set("ques", "ok");
     set("mod", "run");
     const sug = S.qt.filter(t => (t.tags || []).includes(c.processo.beneficio)).map(t => t.id);
-    if (!c.quesitos.templates.length && sug.length === 1) { c.quesitos.templates = sug; saveCase(); }
     set("mod", c.quesitos.templates.length ? "ok" : "skip");
     c.autoAt ||= Date.now(); saveCase();
     toast("Pronto. Veja abaixo o que falta completar e revise os campos dourados.", "ok");
@@ -1834,17 +2035,24 @@ async function buscarCidsDocs(silent) {
 
 
 /* ===================== QUADRO "DADOS DA PERÍCIA" (sempre o mesmo formato) ===================== */
+const fmtCPF = v => { const d = String(v || "").replace(/\D/g, ""); return d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : ""; };
+const fmtCRM = (v, uf) => { const t = String(v || "").trim(), d = (t.match(/\d{3,}/) || [""])[0]; if (!d) return t; const u = (t.match(/\b(A[CLMP]|BA|CE|DF|ES|GO|M[AGST]|P[ABEIR]|R[JNORS]|S[CEP]|TO)\b/) || [])[1] || uf || S.profile?.uf || "MT"; return `CRM-${u} ${d}`; };
 function dadosPericiaHTML() {
   const c = S.cur, p = S.profile, pr = c.processo || {}, x = c.indireta || {};
-  const nat = [benefLabel(pr.beneficio), pr.natureza].filter(Boolean).join(" — ");
+  const nat = [benefLabel(pr.beneficio), pr.natureza].filter(Boolean).join(" — ").replace(/^Outr[oa]s?\s*[—–-]\s*/i, "");
   const ast = pr.assistente === "Sim" ? [pr.assistenteNome, pr.assistenteCRM, pr.assistenteEsp].filter(Boolean).join(" — ") || "Sim" : pr.assistente === "Não" ? "Não compareceu" : "";
   const falta = '<span class="red">Não informado</span>';
+  const pc = c.periciando || {}, idade = pc.idade || idadeEm(pc.nasc, pr.data);
+  const mesmo = (a, b) => norm(a).replace(/[^a-z ]/g, "").trim() && norm(a).replace(/[^a-z ]/g, "").trim() === norm(b).replace(/[^a-z ]/g, "").trim();
+  const autorEhPericiando = mesmo(pr.autor, pc.nome);
   const rows = [
-    ["Processo nº", pr.numero, true], ["Juízo / Vara", pr.juizo], ["Natureza / benefício", nat], ["Parte autora", pr.autor], ["Parte ré", pr.reu],
-    ["Perito(a)", p.nome, true], ["CRM", p.crm, true], ["Local da perícia", pr.local], ["Data da perícia", fmtDate(pr.data), true], ["Horário", pr.horario],
-    ["Telemedicina", pr.telemedicina], ["Assistente técnico", ast],
-    ["Perícia indireta", x.sim ? `Sim — informante: ${[x.nome, x.parentesco && "(" + x.parentesco + ")"].filter(Boolean).join(" ") || "não informado"}${x.motivo ? "; motivo da ausência: " + x.motivo : ""}` : ""],
-    ["Presentes na perícia", pr.presentes]
+    ["Processo nº", pr.numero, true], ["Juízo / Vara", pr.juizo], ["Natureza / benefício", nat],
+    [autorEhPericiando ? "Parte autora / periciando(a)" : "Parte autora", autorEhPericiando ? (pc.nome || pr.autor) : pr.autor], ["Parte ré", pr.reu],
+    ...(autorEhPericiando ? [] : [["Periciando(a)", pc.nome, true]]), ["CPF", fmtCPF(pc.cpf)], ["Data de nascimento / idade", [fmtDate(pc.nasc), idade && `${idade}`].filter(Boolean).join(" — ")],
+    ["Escolaridade", pc.escolaridade], ["Ocupação", pc.ocupacao || pc.profissao],
+    ["Perito(a)", p.nome, true], ["CRM", fmtCRM(p.crm), true], ["Local da perícia", pr.local], ["Data da perícia", fmtDate(pr.data), true], ["Horário", pr.horario],
+    ["Modalidade", x.sim ? `Indireta — informante: ${[x.nome, x.parentesco && "(" + x.parentesco + ")"].filter(Boolean).join(" ") || "não informado"}${x.motivo ? "; motivo da ausência: " + x.motivo : ""}` : "Presencial"],
+    ["Telemedicina", pr.telemedicina === "Sim" ? "Sim" : ""], ["Assistente técnico", ast]
   ].filter(([, v, obrig]) => String(v ?? "").trim() || obrig);
   return `<h2>DADOS DA PERÍCIA</h2><table class="dados"><tbody>${rows.map(([k, v]) => `<tr><td><strong>${esc(k)}</strong></td><td>${String(v ?? "").trim() ? esc(v) : falta}</td></tr>`).join("")}</tbody></table>`;
 }
@@ -1882,7 +2090,8 @@ function posicionarSecoes(html) {
   const fimSecao = el => /^H[12]$/.test(el.tagName) || el.matches(".sig, .sigimgp") || !!el.querySelector?.("img[data-sig]") || (el.tagName === "P" && /^[^,]{2,60},\s*\d{1,2}º?\s+de\s+\S+\s+de\s+\d{4}\.?$/.test(el.textContent.trim()));
   const pegar = re => { const h = kids().find(e => e.tagName === "H2" && re.test(e.textContent)); if (!h) return null; const bloco = [h]; let n = h.nextElementSibling; while (n && !fimSecao(n)) { bloco.push(n); n = n.nextElementSibling; } bloco.forEach(e => e.remove()); return bloco; };
   const sint = pegar(/S[ÍI]NTESE PARA O JU[ÍI]ZO/i), pont = pegar(/VALORA[ÇC][ÃA]O JUR[ÍI]DICA/i);
-  if (!sint && !pont) return html;
+  if (S.doc !== "comp") ordenarSecoes(d);
+  if (!sint && !pont) return d.innerHTML;
   if (sint) { const ref = d.querySelector("table.dados") || d.querySelector("h1"); let at = ref; for (const e of sint) { if (at) at.after(e); else d.prepend(e); at = e; } }
   if (pont) { const fim = kids().find(e => e.matches(".sig, .sigimgp") || e.querySelector?.("img[data-sig]") || (e.tagName === "P" && /^[^,]{2,60},\s*\d{1,2}º?\s+de\s+\S+\s+de\s+\d{4}\.?$/.test(e.textContent.trim()))); for (const e of pont) fim ? fim.before(e) : d.append(e); }
   return d.innerHTML;
