@@ -204,7 +204,7 @@ async function loadAll() {
     if (S.prompts.rules) S.prompts.steps = migrarPromptsV6(S.prompts.steps, DEFAULT_STEPS);
     S.prompts.v = 15; if (S.admin && pr && S.prompts.rules) savePrompts();
   }
-  if (S.prompts.rules && typeof DEFAULT_AUX !== "undefined" && (migrarV16(S.prompts, DEFAULT_AUX) | migrarV17(S.prompts, DEFAULT_AUX) | migrarV18(S.prompts) | migrarV19(S.prompts, { MODELO_ANAMNESE_1_4, DEFAULT_STEPS }) | migrarV20(S.prompts, { MODELO_ANAMNESE_1_4, DEFAULT_STEPS, DEFAULT_AUX })) && S.admin && pr) savePrompts();
+  if (S.prompts.rules && typeof DEFAULT_AUX !== "undefined" && (migrarV16(S.prompts, DEFAULT_AUX) | migrarV17(S.prompts, DEFAULT_AUX) | migrarV18(S.prompts) | migrarV19(S.prompts, { MODELO_ANAMNESE_1_4, DEFAULT_STEPS }) | migrarV20(S.prompts, { MODELO_ANAMNESE_1_4, DEFAULT_STEPS, DEFAULT_AUX }) | migrarV21(S.prompts, { DEFAULT_FORMAT, DEFAULT_STEPS })) && S.admin && pr) savePrompts();
   const sg = await KV.get("assinatura"); if (sg?.d) { S.assinatura = sg.d; S.sigSize = { w: sg.w || 600, h: sg.h || 200 }; }
 }
 const saveProfile = () => KV.set("profile", S.profile);

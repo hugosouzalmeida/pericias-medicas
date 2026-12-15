@@ -294,7 +294,8 @@ function laudoHTML() {
       <div id="confbox"></div>
       <div class="bar between"><div class="seg viewseg">${[["conf", "Laudo de conferência"], ["final", "Laudo final (exportação)"]].map(([v, l]) => `<button type="button" data-lview="${v}" class="${(S.laudoView || "conf") === v ? "on" : ""}">${l}</button>`).join("")}</div>
         <div class="row">${comp ? "" : '<button class="btn" data-act="montar">Montar laudo</button>'}<button class="btn" data-act="copiar">Copiar laudo final</button></div></div>
-      <div class="legend">${(S.laudoView || "conf") === "conf" ? reviewBarHTML() : '<b>Final:</b> é o que vai para o PDF (anexo do PJe) — texto corrigido, na voz do perito, sem nenhum comentário da IA, sem marcações, sem pontos a investigar, sem trechos desnecessários não confirmados, sem resumo de inconsistências e sem itens “não informado”. Os quesitos ficam todos.'}</div>
+      <div class="legend">${(S.laudoView || "conf") === "conf" ? reviewBarHTML() : '<b>Final:</b> é o que vai para o PDF (anexo do PJe) — texto corrigido, na voz do perito, sem nenhum comentário da IA, sem marcações, sem pontos a investigar, sem trechos desnecessários não confirmados, sem resumo de inconsistências e sem itens vazios. Numeração em sequência; a conclusão vem por último, antes das referências.'}</div>
+      ${S.html ? painelRevisaoHTML() : ""}
       <div class="exportbar">
         <div class="ex-step"><span class="ex-n">1</span><div><b>Baixe o Word de revisão</b><small>Com inconsistências e sugestões marcadas</small></div><button class="btn primary" data-act="docx">${I.doc} Baixar Word</button></div>
         <div class="ex-arrow">→</div>
@@ -686,6 +687,14 @@ function renderModulos() {
 }
 
 /* ===================== REVISÃO DA MINUTA ===================== */
+/* painel interno do perito: o que bloqueia o PDF e os alertas da revisão (nada disso vai para o laudo) */
+function painelRevisaoHTML() {
+  let er = [], pend = [];
+  try { er = validarLaudo(S.html); pend = pendenciasRevisao(S.html); } catch (e) { console.warn(e); }
+  return `<div class="valpanel ${er.length ? "bad" : "ok"}"><div class="valh">${er.length ? `<b>PDF bloqueado</b> — ${er.length} ponto(s) a resolver antes de gerar o PDF final` : "<b>Pronto para o PDF</b> — nada impede a emissão"}</div>
+    ${er.length ? `<ul class="vallist">${er.slice(0, 5).map(e => `<li>${esc(e)}</li>`).join("")}</ul>${er.length > 5 ? `<details><summary>Ver os outros ${er.length - 5}</summary><ul class="vallist">${er.slice(5).map(e => `<li>${esc(e)}</li>`).join("")}</ul></details>` : ""}` : ""}
+    ${pend.length ? `<details><summary>Painel do perito: ${pend.length} alerta(s) e ponto(s) a investigar — ficam só aqui, não vão para o PDF</summary><ul class="vallist mut">${pend.map(e => `<li>${esc(e)}</li>`).join("")}</ul></details>` : ""}</div>`;
+}
 function reviewBarHTML() {
   const d = document.createElement("div"); d.innerHTML = S.html || "";
   const n = c => d.querySelectorAll("span." + c).length, r = n("red"), x = n("excesso:not(.ref)"), v = n("investigar"), g = n("sugestao"), rf = n("excesso.ref");

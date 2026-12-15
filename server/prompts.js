@@ -47,6 +47,7 @@ function migrarV4(pc) {
   D.migrarV18(pc);
   D.migrarV19(pc, P);
   D.migrarV20(pc, P);
+  D.migrarV21(pc, P);
   if (pc.modelos?.simplificado?.startsWith("LAUDO MÉDICO PERICIAL (SIMPLIFICADO")) pc.modelos.simplificado = pc.modelos.simplificado.replace(/^[^\n]*/, P.MODELO_ANAMNESE_SIMPLES.split("\n")[0]);
   pc.v = Math.max(pc.v || 0, 15);
   return pc;

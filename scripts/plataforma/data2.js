@@ -221,25 +221,28 @@ const F_AVALIACAO = [
   ["percentual", "Percentual estimado de redução da capacidade (%)", "text"],
   ["did", "Data de início da doença (DID)", "text"],
   ["dii", "Data de início da incapacidade (DII)", "text"],
+  ["prazo", "Prazo estimado de recuperação (se temporária)", "text"],
   ["nexo", "Nexo causal", "sel", OPC_DEC(["Sim", "Não", ["Indeterminado", "Indeterminado (dados insuficientes)"]])],
   ["concausa", "Concausa", "sel", OPC_DEC(["Sim", "Não"])],
   ["concausaGrau", "Grau da concausa", "sel", OPC_DEC([["Leve", "Leve (grau I)"], ["Moderado", "Moderado (grau II)"], ["Intenso", "Intenso (grau III)"], "Não se aplica"])],
   ["acidente", "Acidente de trabalho / doença ocupacional", "sel", OPC_DEC(["Sim", "Não", "Não se aplica"])],
+  ["impedimentoLP", "Impedimento de longo prazo (art. 20, § 10, Lei 8.742/1993 — LOAS)", "sel", OPC_DEC(["Sim", "Não"])],
+  ["terceiros", "Necessidade de assistência permanente de terceiros", "sel", OPC_DEC(["Sim", "Não"])],
   ["obs", "Observações do perito", "area"]
 ];
 const avaliacaoTexto = c => {
   const a = c.avaliacao || {};
   return F_AVALIACAO.filter(([k]) => avalCampoVisivel(c, k)).map(([k, l]) => `- ${l}: ${String(a[k] ?? "").trim() || (k === "obs" ? "[sem observações]" : "[NÃO DEFINIDO PELO PERITO]")}`).join("\n");
 };
-const avalCampoVisivel = (c, k) => k !== "internacao" || c.processo?.beneficio === "internacao";
-const avaliacaoPendentes = c => F_AVALIACAO.filter(([k]) => !["obs", "concausaGrau", "acidente"].includes(k) && avalCampoVisivel(c, k) && !String(c.avaliacao?.[k] ?? "").trim()).map(f => f[1]);
+const avalCampoVisivel = (c, k) => (k !== "impedimentoLP" || /loas/i.test(c.processo?.beneficio || "")) && (k !== "prazo" || (c.avaliacao?.duracao || "") !== "Permanente");
+const avaliacaoPendentes = c => F_AVALIACAO.filter(([k]) => !["obs", "concausaGrau", "acidente", "terceiros", "prazo"].includes(k) && avalCampoVisivel(c, k) && !String(c.avaliacao?.[k] ?? "").trim()).map(f => f[1]);
 
 DEFAULT_AUX.avaliacao = `TAREFA: você é um AUXILIAR do perito. Sugira — sem decidir — cada item da avaliação médico-pericial abaixo, com base exclusivamente nos dados registrados. A decisão é exclusiva do perito, que examinou o periciando pessoalmente; você não viu, não examinou e não pode decidir.
 Para cada item dê: o valor sugerido, uma justificativa técnica curta (critério utilizado) e, quando faltar dado para embasar, o que falta (ex.: "falta goniometria do ombro direito", "falta data do primeiro atestado").
 Se os dados forem insuficientes, deixe "valor" vazio e explique em "faltam". Não invente dados.
 
 Responda SOMENTE com JSON neste formato:
-{"incap":{"valor":"Sim|Não","justificativa":"","faltam":""},"tipo":{"valor":"Parcial|Total|Não se aplica",...},"duracao":{"valor":"Temporária|Permanente|Não se aplica",...},"percentual":{"valor":"número",...},"did":{"valor":"DD/MM/AAAA ou MM/AAAA",...},"dii":{...},"nexo":{"valor":"Sim|Não|Indeterminado",...},"concausa":{"valor":"Sim|Não",...},"concausaGrau":{"valor":"Leve|Moderado|Intenso|Não se aplica",...},"acidente":{"valor":"Sim|Não|Não se aplica",...},"geral":"dados que faltam para a avaliação como um todo (ou vazio)"}
+{"incap":{"valor":"Sim|Não","justificativa":"","faltam":""},"tipo":{"valor":"Parcial|Total|Não se aplica",...},"duracao":{"valor":"Temporária|Permanente|Não se aplica",...},"percentual":{"valor":"número",...},"did":{"valor":"DD/MM/AAAA ou MM/AAAA",...},"dii":{...},"prazo":{"valor":"ex.: 6 meses (só se temporária)",...},"impedimentoLP":{"valor":"Sim|Não (só em LOAS)",...},"terceiros":{"valor":"Sim|Não",...},"nexo":{"valor":"Sim|Não|Indeterminado",...},"concausa":{"valor":"Sim|Não",...},"concausaGrau":{"valor":"Leve|Moderado|Intenso|Não se aplica",...},"acidente":{"valor":"Sim|Não|Não se aplica",...},"geral":"dados que faltam para a avaliação como um todo (ou vazio)"}
 
 BENEFÍCIO/NATUREZA: {{BENEFICIO}}
 PERICIANDO:
@@ -446,6 +449,25 @@ const trechoDireto = (t, max, hr = 0.3, tr = 0.08) => {
   return sel.map(([a, b]) => t.slice(a, b)).join("\n[...]\n");
 };
 const ORCAMENTO_DIRETO = 260000;
+
+/* v21: laudo limpo (15/12/2026) — redação final, conclusão enxuta com síntese em tabela, quesitos "Resposta: Sim./Não.",
+   referências só citadas, testes sugeridos fora do laudo (idempotente) */
+const migrarV21 = (pc, def) => {
+  let mudou = false;
+  const st = id => (pc.steps || []).find(s => s.id === id), dst = id => def.DEFAULT_STEPS.find(s => s.id === id);
+  if (pc.format && !pc.format.includes("REDAÇÃO FINAL (o laudo sai limpo")) {
+    const D = def.DEFAULT_FORMAT.split("\n"), linhaDe = p => D.find(l => l.startsWith(p));
+    let L = pc.format.split("\n");
+    for (const p of ["- Quando faltar algum dado", "- DADOS NÃO INFORMADOS:", "- RESPOSTAS A QUESITOS:", "- PADRÃO FIXO:"]) { const k = L.findIndex(l => l.startsWith(p)), n = linhaDe(p); if (k >= 0 && n) L[k] = n; }
+    const k = L.findIndex(l => l.startsWith("- Itens de múltipla escolha:")), a = D.findIndex(l => l.startsWith("- Itens de múltipla escolha:")), b = D.findIndex((l, i) => i > a && l.startsWith("- Não use blocos de código"));
+    const bloco = a >= 0 && b > a ? D.slice(a, b) : [];
+    if (k >= 0 && bloco.length) L.splice(k, 1, ...bloco); else if (bloco.length) L.push(...bloco);
+    pc.format = L.join("\n"); mudou = true;
+  }
+  for (const id of ["conclusao", "finais"]) { const x = st(id), d = dst(id); if (x && d && (x.prompt.includes("CONCLUSÃO SIMPLIFICADA") || x.prompt.includes('"## TESTES ESPECIAIS SUGERIDOS"'))) { x.prompt = d.prompt; x.nome = d.nome; mudou = true; } }
+  for (const id of ["quesitosJuizo", "quesitosPartes", "secoes"]) { const x = st(id), d = dst(id); if (x && d && !x.prompt.includes('"Resposta: Sim."') && !x.prompt.includes("Nunca escreva \"não registrado no exame\"")) { x.prompt = d.prompt; mudou = true; } }
+  return mudou;
+};
 
 /* v20: revisão de 07/12/2026 — identificação só no quadro DADOS DA PERÍCIA, HMA obrigatória, sem internação compulsória,
    sem "limites da perícia" e "valoração jurídica", pontos de atenção só para o perito (idempotente) */
